@@ -1,6 +1,6 @@
 """Code commun de garde-deps (hook Bash) et de verifie-manifestes (contrôle par résultat) :
 accès aux registres et à OSV, règles de licence, examen d'un paquet."""
-import fnmatch, json, os, re, time, urllib.parse, urllib.request
+import fnmatch, json, os, re, time, urllib.parse
 from datetime import date, datetime, timezone
 
 UA = "kit-perso-garde-deps (https://github.com/stanixia-dev/kit-perso)"
@@ -61,6 +61,7 @@ def recupere(cle, url, corps=None):
         reste = BUDGET - (time.monotonic() - DEBUT)
         if reste <= 0:
             return None
+        import urllib.request  # 40 à 55 ms : seulement si le réseau sert
         req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
         if corps is not None:
             req.data = json.dumps(corps).encode()

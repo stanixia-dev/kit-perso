@@ -115,7 +115,7 @@ claude plugin validate --strict .
 - [x] L2 — Sous-suites de test_hooks.sh en parallèle, #69 (étape 2)
   Fichiers : `tests/lance-suites.sh`, `tests/test_hooks.sh`, `tests/test_perf.sh`, `tests/test_secrets.sh`
   Fait quand : cas « suites : … » verts, suite complète verte — `bash tests/test_perf.sh && bash tests/test_hooks.sh`
-- [ ] L3 — Import paresseux de urllib dans les hooks (étape 3)
+- [x] L3 — Import paresseux de urllib dans les hooks (étape 3)
   Fichiers : `hooks/deps_communs.py`, `hooks/verifie-runtime.py`, `tests/test_perf.sh`
   Fait quand : cas « import : … » verts, suite complète verte — `bash tests/test_perf.sh && bash tests/test_hooks.sh`
 - [ ] L4 — Plan des lots et skill lots-paralleles (étape 4)

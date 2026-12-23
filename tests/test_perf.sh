@@ -87,4 +87,36 @@ Bilan : 2 suites, 0 en échec" ] && ok "suites : séquentiel" || ko "suites : s�
 KIT_PERSO_NPROC=8 bash "$LANCE" >/dev/null 2>&1; rc=$?
 [ -f "$LANCE" ] && [ "$rc" = 2 ] && ok "suites : sans argument" || ko "suites : sans argument"
 
+# import : urllib.request (40 à 55 ms) n'est chargé que pour interroger le réseau
+depot() { # $1 = nom ; dépôt jetable sur main avec un commit
+  local d="$TMP/$1"
+  git init -q -b main "$d" && git -C "$d" -c user.name=t -c user.email=t@t commit -qm init --allow-empty && echo "$d"
+}
+D=$(depot ls)
+rapide() { # $1 = hook, puis ses arguments ; « ls » ne doit pas importer urllib.request
+  local h=$1; shift
+  printf '{"tool_name":"Bash","tool_input":{"command":"ls"},"tool_response":{"stdout":""},"cwd":"%s"}' "$D" \
+    | (cd "$D" && python3 -X importtime "$RACINE/hooks/$h" "$@") >/dev/null 2>"$TMP/imports"
+  [ $? = 0 ] && grep -q '^import time:' "$TMP/imports" && ! grep -qE '\| +urllib\.request$' "$TMP/imports" \
+    && ok "import : voie rapide $h" || ko "import : voie rapide $h"
+}
+rapide garde-deps.py
+rapide garde-secret.py --hook pre
+rapide verifie-runtime.py --hook pre
+rapide verifie-manifestes.py --hook post
+# la voie réseau, que les fixtures des autres suites contournent, reste utilisable (URL file://, hors réseau)
+printf '{"a":1}' > "$TMP/reponse.json"
+printf '[{"version":"v20.1.2","security":true}]' > "$TMP/index.json"
+env -u GARDE_DEPS_FIXTURES -u KIT_PERSO_NODE_INDEX python3 - "$RACINE/hooks" "$TMP" <<'FIN' && ok "import : réseau" || ko "import : réseau"
+import importlib.util, sys
+hooks, tmp = sys.argv[1:]
+def charge(nom):
+    s = importlib.util.spec_from_file_location(nom.replace("-", "_"), f"{hooks}/{nom}.py")
+    m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m
+deps, runtime = charge("deps_communs"), charge("verifie-runtime")
+runtime.URL = f"file://{tmp}/index.json"
+assert deps.recupere("x", f"file://{tmp}/reponse.json") == {"a": 1}
+assert runtime.lire_index(1, 4) == {20: (20, 1, 2)}
+FIN
+
 exit $((ECHECS > 0))

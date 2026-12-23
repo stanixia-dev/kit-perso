@@ -6,7 +6,7 @@ Usage : verifie-runtime.py [--ci | --hook pre]
   --ci         : 2 essais de 10 s, aucun cache, sortie 2 si index injoignable (fail-closed).
   --hook pre   : PreToolUse Bash, JSON sur stdin ; fail-open (sortie 0) si node ou l'index manquent.
 Variable de test KIT_PERSO_NODE_INDEX=<fichier> : lit ce fichier au lieu du réseau."""
-import datetime, json, os, pwd, re, shutil, subprocess, sys, tempfile, time, urllib.request
+import datetime, json, os, pwd, re, shutil, subprocess, sys, tempfile, time
 
 URL = "https://nodejs.org/dist/index.json"
 FRAIS, PAUSE = 6 * 3600, 15 * 60
@@ -35,6 +35,7 @@ def lire_index(essais, delai):
                 with open(test, encoding="utf-8") as f:
                     data = json.load(f)
             else:
+                import urllib.request  # 40 à 55 ms : seulement si le réseau sert
                 req = urllib.request.Request(URL, headers={"User-Agent": "kit-perso"})
                 with urllib.request.urlopen(req, timeout=delai) as r:
                     data = json.loads(r.read().decode("utf-8"))
