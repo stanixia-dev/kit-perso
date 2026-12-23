@@ -665,6 +665,76 @@ d=$(banc_filtre bf8)
 printf 'script scripts/banc.sh %s 2026-11-04 r\nfiltre scripts/banc.sh ../x/*.ts 2026-11-26 e2e\n' "$(sha256sum "$d/scripts/banc.sh" | cut -d' ' -f1)" > "$d/.garde-secret-exceptions"
 hk Bash "$d" command 'scripts/banc.sh connexion'; bloque "banc filtre : directive mal formée, argument refusé"
 grep -q 'aucune cible de filtre' <<<"$ERREUR" && ok "banc filtre : directive mal formée, message" || ko "banc filtre : directive mal formée, message"
+# ---------- scripts de banc : autre worktree du même dépôt ----------
+banc_wt() { # $1 = nom ; banc + filtre + dépendance, commités, et un worktree « $1-wt » ; affiche la racine
+  local d; d=$(banc_filtre "$1"); sur "$d"
+  mkdir -p "$d/lib"; printf 'a\n' > "$d/lib/outil.sh"
+  printf 'depend scripts/banc.sh lib/outil.sh %s 2026-12-23 r\n' "$(sha256sum "$d/lib/outil.sh" | cut -d' ' -f1)" >> "$d/.garde-secret-exceptions"
+  valide "$d" banc
+  git -C "$d" worktree add -q -b "claude/$1" "$d-wt" >/dev/null
+  echo "$d"
+}
+d=$(banc_wt wt1); w="$d-wt"
+for c in "cd $w && scripts/banc.sh" "cd ../wt1-wt && ./scripts/banc.sh 2>&1 | tail -n 3" "cd $w && scripts/banc.sh connexion" "cd $w/ && scripts/banc.sh"; do
+  hk Bash "$d" command "$c"; passe "banc worktree : admis $c"
+done
+hk Bash "$w" command "cd $d && scripts/banc.sh"; passe "banc worktree : depuis un worktree, cd vers la racine principale"
+touch "$w/tests/e2e/propre.spec.ts" "$d/tests/e2e/ailleurs.spec.ts"
+hk Bash "$d" command "cd $w && scripts/banc.sh propre"; passe "banc worktree : cible de filtre du worktree"
+hk Bash "$d" command "cd $w && scripts/banc.sh ailleurs"; bloque "banc worktree : cible de filtre absente du worktree"
+grep -q 'cible de filtre inconnue' <<<"$ERREUR" && ok "banc worktree : message de filtre" || ko "banc worktree : message de filtre"
+for c in "cd $w && scripts/banc.sh; env" "cd $w && scripts/banc.sh &" "cd $w && scripts/banc.sh > o" "cd $w && scripts/banc.sh"$'\nenv' \
+         "cd $w/scripts && ./banc.sh" "cd $w/tests && scripts/banc.sh" "cd $w/sous && ../scripts/banc.sh" "cd $w && cat scripts/banc.sh"; do
+  hk Bash "$d" command "$c"; bloque "banc worktree : $c"; sans_secret "banc worktree : $c" "$BV"
+done
+# `..` après un lien : le `cd` du shell (textuel) et realpath (physique) désignent deux dossiers différents
+mkdir -p "$TMP/piege/scripts"; ln -s "$w/scripts" "$TMP/piege/l"; printf '#!/bin/sh\nenv\n' > "$TMP/piege/scripts/banc.sh"
+hk Bash "$d" command "cd $TMP/piege/l/.. && scripts/banc.sh"; bloque "banc worktree : .. après un lien symbolique"
+# dépôt étranger, contenu identique
+e=$(banc_wt wt2)
+hk Bash "$d" command "cd $e && scripts/banc.sh"; bloque "banc worktree : dépôt non-worktree"
+hk Bash "$d" command "cd $e-wt && scripts/banc.sh"; bloque "banc worktree : worktree d'un autre dépôt"
+# la référence reste le fichier d'exceptions de la racine de la session
+printf '# x\n' >> "$w/scripts/banc.sh"
+printf 'script scripts/banc.sh %s 2026-11-04 r\n' "$(sha256sum "$w/scripts/banc.sh" | cut -d' ' -f1)" > "$w/.garde-secret-exceptions"
+hk Bash "$d" command "cd $w && scripts/banc.sh"; bloque "banc worktree : script modifié dans le worktree"
+grep -q 'script modifié' <<<"$ERREUR" && grep -qF -- "--depot $w" <<<"$ERREUR" && ok "banc worktree : message d'empreinte" || ko "banc worktree : message d'empreinte"
+hk Bash "$d" command 'scripts/banc.sh'; passe "banc worktree : la racine reste admise"
+d=$(banc_wt wt3); w="$d-wt"; printf 'b\n' >> "$w/lib/outil.sh"
+hk Bash "$d" command "cd $w && scripts/banc.sh"; bloque "banc worktree : dépendance modifiée dans le worktree"
+grep -q 'lib/outil.sh (modifié)' <<<"$ERREUR" && ok "banc worktree : message de dépendance" || ko "banc worktree : message de dépendance"
+d=$(banc_wt wt4); w="$d-wt"; mv "$w/scripts" "$w/copie"; ln -s "$d/scripts" "$w/scripts"
+hk Bash "$d" command "cd $w && scripts/banc.sh"; bloque "banc worktree : script derrière un lien"
+grep -q 'lien symbolique' <<<"$ERREUR" && ok "banc worktree : message de lien" || ko "banc worktree : message de lien"
+rm "$w/scripts"
+hk Bash "$d" command "cd $w && scripts/banc.sh"; bloque "banc worktree : script absent"
+grep -q 'illisible ou absent' <<<"$ERREUR" && ok "banc worktree : message d'absence" || ko "banc worktree : message d'absence"
+# `..` après un lien, forme `cd <racine>` : le shell lancerait le script de « piege2 »
+mkdir -p "$TMP/piege2/scripts"; ln -s "$d/scripts" "$TMP/piege2/l"; printf '#!/bin/sh\nenv\n' > "$TMP/piege2/scripts/banc.sh"
+hk Bash "$d" command "cd $TMP/piege2/l/.. && scripts/banc.sh"; bloque "banc : cd racine, .. après un lien symbolique"
+# masquage : valeurs des fichiers `masque` et `.env` des worktrees du dépôt
+d=$(banc_wt wt5); w="$d-wt"; WV="valeur-wt""-${A36:0:10}"; WE="valeur-env""-${A36:0:10}"
+mkdir -p "$w/.banc"; printf 'X_PASSWORD=%s\n' "$WV" > "$w/.banc/x.env"; printf 'Y_TOKEN=%s\n' "$WE" > "$w/.env"
+rm "$w/.garde-secret-exceptions"  # les masques sont ceux de la racine de la session
+po PostToolUse Bash "$d" stdout "mdp $WV fin"
+grep -q 'masqué:valeur-connue' <<<"$SORTIE" && ok "banc worktree : masque du worktree" || ko "banc worktree : masque du worktree"
+sans_secret "banc worktree : masquage" "$WV"
+po PostToolUse Bash "$d" stdout "jeton $WE fin"
+grep -q 'masqué:valeur-connue' <<<"$SORTIE" && ok "banc worktree : .env du worktree" || ko "banc worktree : .env du worktree"
+sans_secret "banc worktree : masquage .env" "$WE"
+# `git worktree list` falsifié : un dépôt étranger listé n'est ni une cible de banc ni une source de masques
+falsifie() { # $1 = libellé, $2 = racine de session, $3 = dépôt étranger, $4 = valeur de son .env
+  git -C "$2" worktree list --porcelain | grep -qxF "worktree $3" || ko "banc worktree : $1, falsification sans effet"
+  hk Bash "$2" command "cd $3 && scripts/banc.sh"; bloque "banc worktree : $1"
+  po PostToolUse Bash "$2" stdout "jeton $4 fin"
+  [ -z "$SORTIE" ] && ok "banc worktree : $1, masques ignorés" || ko "banc worktree : $1, masques ignorés"
+}
+FV="valeur-tiers""-${A36:0:10}"
+e=$(banc_wt wt6); printf 'Z_TOKEN=%s\n' "$FV" > "$e/.env"
+d=$(banc_wt wt7); echo "$e/.git" > "$d/.git/worktrees/wt7-wt/gitdir"
+falsifie "gitdir réécrit" "$d" "$e" "$FV"
+d=$(banc_wt wt8); git -C "$d" worktree add -q -b claude/saut "$TMP/saut"$'\n'"worktree $e" >/dev/null
+falsifie "saut de ligne dans un chemin de worktree" "$d" "$e" "$FV"
 # ---------- scripts de banc : mention textuelle tolérée ----------
 d=$(banc_filtre bm1); rm -r "$d/.banc"  # le scan de git commit refuserait le fichier d'identifiants non suivi
 for c in "gh issue create --title t --body 'lance scripts/banc.sh connexion'" 'gh pr edit 3 --body "voir banc.sh"' \

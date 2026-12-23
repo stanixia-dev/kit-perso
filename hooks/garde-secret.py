@@ -838,6 +838,21 @@ def aide_empreintes(racine):
     return ("Demande à l'utilisateur de relire ces fichiers puis de mettre à jour les empreintes ; lignes à jour : "
             f"python3 {os.path.abspath(__file__)} --empreintes --depot {racine}")
 
+def racines_worktrees(racine):
+    """Racines des worktrees listées pour le dépôt de `racine` (non vérifiées : voir meme_depot) ; vide si git échoue."""
+    sortie = git(racine, "worktree", "list", "--porcelain", "-z") or ""
+    return {c.removeprefix("worktree ") for c in sortie.split("\0") if c.startswith("worktree ")}
+
+def meme_depot(cible, racine):
+    """Vrai si git, lancé depuis `cible`, la voit comme la racine d'un worktree du dépôt de `racine`. La liste de
+    `git worktree list` vient de fichiers de `.git` que l'agent peut réécrire : elle ne suffit pas."""
+    def chemin(dossier, *args):
+        sortie = git(dossier, "rev-parse", "--path-format=absolute", *args)
+        return os.path.realpath(sortie.removesuffix("\n")) if sortie else None
+    commun = chemin(racine, "--git-common-dir")
+    return (commun is not None and chemin(cible, "--git-common-dir") == commun
+            and chemin(cible, "--show-toplevel") == os.path.realpath(cible))
+
 def controle_banc(cmd, cwd):
     """Vrai si la commande est l'invocation exacte d'un script de banc déclaré et intact ; refuse (exit 2) une commande
     qui le cite autrement ou dont une condition échoue ; None si aucun script déclaré n'est en cause."""
@@ -847,21 +862,25 @@ def controle_banc(cmd, cwd):
     r = os.path.realpath(racine)
     s = cmd.strip()
     base0 = cwd or os.getcwd()
-    # formes admises autour du script : `cd <racine> &&` devant ; `2>&1` et un seul `| tail|head|grep <args sûrs>` derrière
+    rb = r  # racine où le script s'exécute : r, ou celle d'un autre worktree du même dépôt
+    # formes admises autour du script : `cd <racine|worktree> &&` devant ; `2>&1` et un seul `| tail|head|grep <args sûrs>` derrière
     avec_cd = False
     nl = "\n" in s or "\r" in s  # un saut de ligne enchaînerait une autre commande : aucune forme admise
     m = None if nl else re.match(r"cd\s+([^\s'\"`$;&|<>()\\]+)\s*&&\s*(.*)", s, re.S)
     if m:
-        cible = os.path.realpath(os.path.join(base0, os.path.expanduser(m.group(1))))
-        if cible == r:
-            avec_cd, s = True, m.group(2)
+        vers = os.path.join(base0, os.path.expanduser(m.group(1)))
+        cible = os.path.realpath(vers)
+        # le `cd` du shell résout `..` textuellement : la cible doit être la même des deux façons
+        if os.path.realpath(os.path.normpath(vers)) == cible and (
+                cible == r or (cible in racines_worktrees(r) and meme_depot(cible, r))):
+            avec_cd, rb, s = True, cible, m.group(2)
     filtre, arg = None, None
     m = None if nl else re.fullmatch(
         rf"(\S+?)(?:[ \t]+({NOM_FILTRE}))?(\s+2>&1)?(?:\s*\|\s*((?:tail|head|grep)(?:\s+[^$`;&|<>\n]*)?))?\s*", s)
     if m and (m.group(2) or m.group(3) or m.group(4)):
         s, arg, filtre = m.group(1), m.group(2), m.group(4)
     for chemin, sha in scripts:
-        abs_ = os.path.join(r, chemin)
+        abs_ = os.path.join(rb, chemin)
         if s not in (chemin, "./" + chemin):
             continue
         if not avec_cd and os.path.realpath(base0) != r:
@@ -877,7 +896,7 @@ def controle_banc(cmd, cwd):
             refuse(f"⛔ Bloqué par garde-secret : script de banc ({chemin}) illisible ou absent.")
         if sha is None or hashlib.sha256(contenu).hexdigest() != sha:
             refuse(f"⛔ Bloqué par garde-secret : script modifié depuis sa déclaration ({chemin}) : demande à "
-                   "l'utilisateur de le relire et de mettre à jour l'empreinte.\n" + aide_empreintes(r))
+                   "l'utilisateur de le relire et de mettre à jour l'empreinte.\n" + aide_empreintes(rb))
         hote = hote_non_local(contenu.decode("utf-8", "replace"))
         if hote:
             refuse(f"⛔ Bloqué par garde-secret : cible non locale ({hote}) dans {chemin}.")
@@ -886,7 +905,7 @@ def controle_banc(cmd, cwd):
             if dep is None or attendu is None:
                 refuse(f"⛔ Bloqué par garde-secret : dépendance mal déclarée (ligne {n} de {EXCEPTIONS}) : "
                        f"exécution de `{chemin}` refusée.")
-            d_abs = os.path.join(r, dep)
+            d_abs = os.path.join(rb, dep)
             if os.path.realpath(d_abs) != d_abs:
                 refuse(f"⛔ Bloqué par garde-secret : dépendance `{dep}` derrière un lien symbolique.")
             emp, motif = empreinte_chemin(d_abs)
@@ -896,16 +915,16 @@ def controle_banc(cmd, cwd):
                 en_cause.append(f"{dep} (modifié)")
         if en_cause:
             refuse(f"⛔ Bloqué par garde-secret : dépendance de {chemin} modifiée depuis sa déclaration : "
-                   + ", ".join(en_cause) + ".\n" + aide_empreintes(r))
+                   + ", ".join(en_cause) + ".\n" + aide_empreintes(rb))
         if arg is not None:
             if not filtres.get(chemin):
                 refuse(f"⛔ Bloqué par garde-secret : script de banc ({chemin}) : aucune cible de filtre déclarée "
                        "(directive `filtre`) ; lance-le sans argument.")
-            noms = noms_filtre(r, filtres[chemin])
+            noms = noms_filtre(rb, filtres[chemin])
             if arg not in noms:
                 refuse(f"⛔ Bloqué par garde-secret : cible de filtre inconnue ({arg}) pour {chemin} ; admises : "
                        + ", ".join(noms[:20]) + ".")
-        return (filtre, r) if filtre else True  # le filtre éventuel reste soumis aux contrôles de chemins (cwd = racine)
+        return (filtre, rb) if filtre else True  # le filtre éventuel reste soumis aux contrôles de chemins (cwd = racine du script)
     base = cwd or os.getcwd()
 
     def cite(t):
@@ -1026,11 +1045,24 @@ def valeurs_connues(cwd):
     for nom in (".env", ".env.local"):
         valeurs_env(os.path.join(cwd, nom), ajoute)
     racine, _, masques, _, _ = directives_du_depot(cwd)
-    for g in masques:
-        for rel in glob.glob(g, root_dir=racine):
-            f = os.path.join(racine, rel)
-            if os.path.isfile(f):
-                valeurs_env(f, ajoute)
+    if racine:
+        racines = {racine}
+        dot = os.path.join(racine, ".git")
+        liste = os.path.join(dot, "worktrees")
+        # `.git` dossier sans worktree lié : git n'est pas lancé (`.git` fichier : la racine est elle-même un worktree)
+        if not os.path.isdir(dot) or (os.path.isdir(liste) and os.listdir(liste)):
+            # un banc peut tourner dans un autre worktree : mêmes masques (ceux de `racine`), appliqués à chacun
+            worktrees = {w for w in racines_worktrees(racine) if meme_depot(w, racine)}
+            for w in worktrees:
+                for nom in (".env", ".env.local"):
+                    valeurs_env(os.path.join(w, nom), ajoute)
+            racines |= worktrees
+        for w in racines:
+            for g in masques:
+                for rel in glob.glob(g, root_dir=w):
+                    f = os.path.join(w, rel)
+                    if os.path.isfile(f):
+                        valeurs_env(f, ajoute)
     return sorted(vals, key=len, reverse=True)
 
 def masque_texte(s, connus, trouves):
