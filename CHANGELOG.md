@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.16.0 — 2026-12-23
+
+- Rapports des agents : `codeur` et `relecteur` ne rendent le leur qu'une fois leurs tâches d'arrière-plan terminées ou arrêtées (ligne `Arrière-plan : aucun`, #62).
+- SHA testé : le `codeur` rapporte `Testé sur : <sha court>` ; le `relecteur` le compare au HEAD et relance les tests s'il manque ou diffère (mineur ; bloquant s'il ne peut pas les relancer) (#63).
+
 ## 3.15.0 — 2026-12-23
 
 - Budget CPU commun (`scripts/budget-cpu.py`, variable `KIT_PERSO_BUDGET_CPU`) : les sous-suites de `tests/test_hooks.sh` tournent en parallèle (#69), ses cas réussis sont muets et il finit par un bilan.

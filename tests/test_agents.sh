@@ -135,6 +135,19 @@ declare_hook SubagentStart regles-agents.py && ok "hooks.json : SubagentStart" |
 declare_hook SubagentStop arbre-propre.py && ok "hooks.json : SubagentStop" || ko "hooks.json : SubagentStop"
 declare_hook SessionStart alerte-disque.py && ok "hooks.json : SessionStart" || ko "hooks.json : SessionStart"
 
+# rapport des agents (#62)
+consigne() { grep -qF -- "$2" "$RACINE/agents/$1.md"; } # $1 = agent, $2 = texte exact
+for a in codeur relecteur; do
+  consigne "$a" 'tâches lancées en arrière-plan' && consigne "$a" 'TaskStop' && consigne "$a" '`Arrière-plan : aucun`' \
+    && ok "rapport : arrière-plan $a" || ko "rapport : arrière-plan $a"
+done
+
+# SHA testé (#63)
+consigne codeur '`Testé sur : <sha court>`' && consigne codeur 'git rev-parse --short HEAD' \
+  && ok "rapport : SHA testé codeur" || ko "rapport : SHA testé codeur"
+consigne relecteur '`Testé sur : <sha court>`' && consigne relecteur 'tests non relancés sur' \
+  && ok "rapport : SHA testé relecteur" || ko "rapport : SHA testé relecteur"
+
 # doc
 V=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$RACINE/.claude-plugin/plugin.json")
 [ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " \
