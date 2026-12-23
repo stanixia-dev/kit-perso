@@ -1,6 +1,6 @@
 # Flux « PR en draft » : sauvegarder tôt, lancer la CI à la relecture OK
 
-Statut : en cours
+Statut : livrée
 
 ## Objectif
 
@@ -76,8 +76,8 @@ La PR d'une branche `claude/<sujet>` est ouverte en draft dès son premier commi
 - [x] `draft` existe, ouvre en `--draft` et ne contient pas `gh pr ready` ; (négatif) elle refuse une PR déjà prête et ne réessaie pas sans `--draft` — test : `bash tests/test_ci_projet.sh`, cas `draft : draft et refus`
 - [x] `livrer` passe la PR en prête et filtre la boucle sur `createdAt` et `skipped` ; la détection de la CI reste avant le push — test : `bash tests/test_ci_projet.sh`, cas `livrer : gh pr ready et boucle filtrée`, `livrer : détection avant le push`
 - [x] (non-régression) La version de `plugin.json` est celle de la première entrée du CHANGELOG, en 3.13.0 — test : `bash tests/test_agents.sh`
-- [ ] Sur un dépôt réel avec la CI régénérée, un push sur une PR draft ne lance aucun job ; `gh pr ready` lance `deps` et les tests — test : manuel (onglet Actions, jobs « skipped » puis lancés)
-- [ ] `gh pr create --draft` et `gh pr ready` fonctionnent avec le jeton de l'utilisateur — test : manuel (première livraison par le nouveau flux)
+- Manuel (utilisateur, après fusion) : Sur un dépôt réel avec la CI régénérée, un push sur une PR draft ne lance aucun job ; `gh pr ready` lance `deps` et les tests — test : manuel (onglet Actions, jobs « skipped » puis lancés)
+- Manuel (utilisateur, après fusion) : `gh pr create --draft` et `gh pr ready` fonctionnent avec le jeton de l'utilisateur — test : manuel (première livraison par le nouveau flux)
 
 ## Tests
 
