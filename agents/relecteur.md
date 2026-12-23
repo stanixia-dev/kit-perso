@@ -1,6 +1,6 @@
 ---
 name: relecteur
-description: Relit le diff d'une branche contre sa spec (bugs, sécurité, secrets, écarts) avant push. Lecture seule. Si le rapport du codeur porte des lignes `Banc :`, les recopier dans le brief.
+description: Relit le diff d'une branche contre sa spec (bugs, sécurité, secrets, écarts) avant le passage en prête de la PR. Lecture seule. Si le rapport du codeur porte des lignes `Banc :`, les recopier dans le brief.
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash

@@ -1,6 +1,6 @@
 # kit-perso
 
-Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
+Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (draft, livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
 
 ## Installation
 
@@ -17,7 +17,7 @@ Ou en deux temps dans une session :
 /plugin install kit-perso@kit-perso
 ```
 
-Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 4 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
+Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 5 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:draft`, `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
 
 ## Mise à jour
 
@@ -37,10 +37,24 @@ puis redémarrer Claude Code. Pour développer sans installer : `claude --plugin
 
 ## Ajouter un élément
 
-- Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `livrer` : l'orchestrateur la lance de lui-même après une relecture OK, pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
+- Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `draft` et `livrer` : l'orchestrateur les lance de lui-même (`draft` après chaque commit, `livrer` après une relecture OK), pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
 - Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale), `disallowedTools` (`Skill, Agent, mcp__*`), `omitClaudeMd: true` ; les règles dont il a besoin vont dans `hooks/regles-agents.md` ; rapport final borné en lignes.
 - Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh` (ou à `tests/test_agents.sh`, qu'il appelle).
 - Chaque ajout : montée MINEURE, entrée au CHANGELOG, et `claude plugin validate --strict .` vert.
+
+## PR en draft
+
+La PR d'une branche `claude/<sujet>` est ouverte en draft dès son premier commit, pour suivre l'avancement sur GitHub et sauvegarder le travail sans occuper le runner.
+
+1. `/kit-perso:draft`, après chaque commit (spec, lot) : pousse la branche et ouvre la PR en draft si elle n'existe pas. Pas de relecture, pas de CI ; `garde-secret` scanne avant chaque push.
+2. `/kit-perso:livrer`, après relecture OK : pousse, complète le corps, passe la PR en prête (`gh pr ready`), ce qui lance la CI, et la suit.
+3. L'utilisateur fusionne.
+
+Une fois la PR prête, tout push lance la CI : il passe par `livrer` (nouvelle relecture OK), et `draft` refuse de pousser. Si le plan du dépôt n'offre pas les PR draft, `draft` pousse la branche sans PR et `livrer` l'ouvrira.
+
+**Check obligatoire sauté.** Sur une PR draft, les jobs sont sautés et GitHub les compte comme réussis, mais une PR draft ne se fusionne pas. Le passage en prête relance `deps` et `resume` sur le même commit (nouveau run, en attente tant qu'il tourne).
+
+**Projets existants.** Tant que leur CI n'est pas régénérée (`/kit-perso:ci-projet`, puis recopie des workflows), chaque push d'un draft lance la CI complète : tout fonctionne, mais le runner reste occupé.
 
 ## Contrôle des dépendances
 
@@ -64,7 +78,7 @@ Tests : `bash tests/test_hooks.sh` (appelle `tests/test_manifestes.sh`), hors r�
 
 ## CI des projets
 
-Le skill `/kit-perso:ci-projet [--sans-tests]` (invocation par l'utilisateur seul) génère deux workflows pour un projet : `kit-perso-deps.yml` (job `deps` fail-closed, mêmes contrôles que ci-dessus, uniquement en `pull_request_target`) et `kit-perso-tests.yml` (uniquement en `pull_request` et `push` sur `main` : un job de tests par manifeste détecté à la racine (`Cargo.toml` : `rust` ; `package.json` : `node` ; `pyproject.toml` ou `requirements*.txt` : `python`) ; `--sans-tests` ne génère que le premier. Deux fichiers, car dans un même workflow chaque événement créerait un check du même nom, sauté, que GitHub compte comme réussi : un check obligatoire serait satisfait sans rien vérifier. Ce sont des emplacements par défaut : à relire avant de commiter. L'agent n'écrit jamais dans `.github/` : les fichiers sont générés dans `.git/kit-perso/` (jamais suivis) et c'est l'utilisateur qui lance, dans un terminal, la commande imprimée (copie, `git add`, commit, `git push origin main`).
+Le skill `/kit-perso:ci-projet [--sans-tests]` (invocation par l'utilisateur seul) génère deux workflows pour un projet : `kit-perso-deps.yml` (job `deps` fail-closed, mêmes contrôles que ci-dessus, uniquement en `pull_request_target`) et `kit-perso-tests.yml` (uniquement en `pull_request` et `push` sur `main` : un job de tests par manifeste détecté à la racine (`Cargo.toml` : `rust` ; `package.json` : `node` ; `pyproject.toml` ou `requirements*.txt` : `python`) ; `--sans-tests` ne génère que le premier. Les deux se déclenchent aussi sur `ready_for_review` et tous leurs jobs sautent les PR draft (voir « PR en draft ») ; sur `push` vers `main`, tout tourne. Deux fichiers, car dans un même workflow chaque événement créerait un check du même nom, sauté, que GitHub compte comme réussi : un check obligatoire serait satisfait sans rien vérifier. Ce sont des emplacements par défaut : à relire avant de commiter. L'agent n'écrit jamais dans `.github/` : les fichiers sont générés dans `.git/kit-perso/` (jamais suivis) et c'est l'utilisateur qui lance, dans un terminal, la commande imprimée (copie, `git add`, commit, `git push origin main`).
 
 **Préalable (utilisateur, une fois) : kit-perso doit être public.** Le job `deps` du projet récupère les scripts du kit par `actions/checkout` sans jeton. L'agent ne change pas la visibilité d'un dépôt. 1. Scanner tout l'historique publié, PR comprises, dans un dossier jetable :
 
@@ -102,7 +116,7 @@ chemins node ui/** package.json package-lock.json
 
 **Après la fusion des workflows** : `deps` ne tourne qu'une fois les workflows sur `main`. Ensuite, Settings > Rules > Rulesets > New branch ruleset, cible `main`, Require status checks : `deps` et `resume` ; ce sont les noms de jobs, affichés dans la PR `kit-perso-deps / deps` et `kit-perso-tests / resume`.
 
-**Détection.** `livrer` (avant le push) et l'agent `specs` (au démarrage) signalent, en lecture seule, un dépôt sans workflow, sans le job `deps` du kit ou dont les checks de `main` ne sont pas obligatoires (rulesets et protection classique). Ils distinguent « pas de CI configurée » de « CI configurée mais pas déclenchée ». `livrer` annonce et continue, sans bloquer.
+**Détection.** `livrer` (avant le push) et l'agent `specs` (au démarrage) signalent, en lecture seule, un dépôt sans workflow, sans le job `deps` du kit ou dont les checks de `main` ne sont pas obligatoires (rulesets et protection classique). `livrer` distingue « pas de CI configurée » de « CI configurée mais pas déclenchée », ne compte que les runs créés depuis le passage en prête (les runs sautés du draft sont ignorés), annonce et continue, sans bloquer. `draft` signale des workflows sur `main` sans saut des drafts.
 
 Tests : `bash tests/test_ci_projet.sh` (appelé par `tests/test_hooks.sh`), hors réseau (`--ref <sha>`).
 

@@ -1,6 +1,6 @@
 ---
 name: livrer
-description: Pousse la branche claude/<sujet> courante et ouvre la PR avec un corps structuré. À utiliser seulement quand le relecteur a rendu OK sur le HEAD courant (pas après un correctif non relu) ; l'orchestrateur la lance alors de lui-même.
+description: Pousse la branche claude/<sujet> courante, passe sa PR draft en prête (ou l'ouvre) avec un corps structuré, puis suit la CI. À utiliser seulement quand le relecteur a rendu OK sur le HEAD courant (pas après un correctif non relu) ; l'orchestrateur la lance alors de lui-même.
 argument-hint: "[chemin de la spec]"
 ---
 
@@ -27,8 +27,10 @@ Livre la branche courante : $ARGUMENTS (chemin de la spec, facultatif).
      - `R` ou `P` inconnu (hors `G`) : « règles de main illisibles (droits ou réseau) »
 
    Répète ces messages dans le message final.
-5. `git push -u origin <branche>`.
-6. `gh pr create` avec un titre en français et un corps contenant les sections :
+5. État de la PR : `gh pr view --json number,isDraft,state`. Trois cas : aucune PR ouverte (`no pull requests found`, `MERGED` ou `CLOSED`), PR draft, PR déjà prête. Autre échec : cite stderr et arrête-toi.
+   Ce qui lance la CI dépend du cas : `gh pr ready` (draft), `gh pr create` (aucune PR), le push (déjà prête). Juste avant cette action, lance `T0=$(date -u +%Y-%m-%dT%H:%M:%SZ); echo "$T0"` et garde la valeur affichée.
+6. `git push -u origin <branche>`.
+7. Prépare un titre en français et un corps contenant les sections :
    - Quoi
    - Pourquoi
    - Comment tester
@@ -38,19 +40,24 @@ Livre la branche courante : $ARGUMENTS (chemin de la spec, facultatif).
    - Tickets, seulement si la spec porte une ligne `Tickets : #a, #b` : une ligne `Closes #a` par ticket si la spec est archivée (PR qui la termine), sinon `Refs #a`
 
    Termine le corps par la ligne d'attribution demandée par le contexte, si elle existe.
-7. Suis la CI via l'API REST (pas la commande `gh pr checks` en mode suivi, incompatible avec un jeton à droits fins) et sans `sleep` long au premier plan. Lance la boucle en arrière-plan (`run_in_background` ou Monitor), puis attends sa fin :
+   Puis, selon l'étape 5 :
+   - Aucune PR ouverte : `gh pr create` (non draft) avec ce titre et ce corps.
+   - PR draft : écris le corps dans un fichier hors du dépôt, `gh pr edit <n> --body-file <fichier>`, puis `gh pr ready <n>`.
+   - PR déjà prête : `gh pr edit <n> --body-file <fichier>` seul.
+8. Suis la CI via l'API REST (pas la commande `gh pr checks` en mode suivi, incompatible avec un jeton à droits fins) et sans `sleep` long au premier plan. Lance la boucle en arrière-plan (`run_in_background` ou Monitor), puis attends sa fin :
+   Des runs sautés pendant la phase draft peuvent exister sur le même commit : seuls comptent ceux créés depuis `T0` et non `skipped`. L'état du shell ne persiste pas d'un appel à l'autre : remplace `<T0>` par la valeur affichée à l'étape 5, recopiée littéralement.
    ```
    B=$(git branch --show-current); C=$(git rev-parse HEAD); T=$(date +%s)
-   until [ "$(gh run list --branch "$B" --commit "$C" --json status --jq 'length > 0 and all(.[]; .status == "completed")')" = true ] \
-       || { [ $(( $(date +%s) - T )) -gt 300 ] && [ "$(gh run list --branch "$B" --commit "$C" --json status --jq '[.[] | select(.status != "completed") | .status] | unique == ["queued"]')" = true ]; } \
+   until [ "$(gh run list --branch "$B" --commit "$C" --json status,conclusion,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped")] | length > 0 and all(.[]; .status == "completed")')" = true ] \
+       || { [ $(( $(date +%s) - T )) -gt 300 ] && [ "$(gh run list --branch "$B" --commit "$C" --json status,conclusion,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped") | select(.status != "completed") | .status] | unique == ["queued"]')" = true ]; } \
        || [ $(( $(date +%s) - T )) -gt 600 ]; do sleep 20; done
-   gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt
+   gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped")]'
    ```
-   La boucle attend tant qu'aucun run n'apparaît (plafond 10 min). Commande de revérification : `gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt`.
+   La boucle attend tant qu'aucun run n'apparaît (plafond 10 min). Commande de revérification : `gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped")]'`.
    - Aucun run à la sortie : si `W` était vide, dis « pas de CI configurée (/kit-perso:ci-projet) », et sinon « CI configurée mais pas déclenchée : vérifier `on:` du workflow, Actions activées (Settings > Actions), workflow présent sur main ».
    - Sortie après plus de 5 min avec tous les runs non terminés en `queued` : dis « runner occupé ou hors ligne » et rends la main, avec la commande de revérification.
    - Plafond de 10 min atteint avec des runs encore en cours : dis « CI toujours en cours après 10 min » et rends la main, avec la commande de revérification.
    - Rouge (`conclusion` autre que `success`, `skipped` ou `neutral`, donc aussi `cancelled`, `timed_out`, `action_required`) : donne le check en échec et les 30 dernières lignes de `gh run view <databaseId> --log-failed`, sans corriger : l'utilisateur décide.
-8. Termine par l'état de la CI (avec les messages `CI :` du contrôle), le lien de la PR, un résumé en 3 lignes et le rappel de faire `/clear`. Ne commence pas d'autre tâche.
+9. Termine par l'état de la CI (avec les messages `CI :` du contrôle), le lien de la PR, un résumé en 3 lignes et le rappel de faire `/clear`. Ne commence pas d'autre tâche.
 
 Interdit : `--force`, `gh pr merge`, tout push sur `main`.

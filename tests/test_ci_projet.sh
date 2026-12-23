@@ -139,6 +139,17 @@ grep -q 'CI :' "$S" && ok "specs : ligne CI :" || ko "specs : ligne CI :"
 grep -q 'pas de CI configurée' "$L" && grep -q 'CI configurée mais pas déclenchée' "$L" && ok "livrer : deux messages de suivi" || ko "livrer : messages de suivi"
 [ "$(grep -n 'Contrôle de la CI' "$L" | cut -d: -f1)" -lt "$(grep -n 'git push -u' "$L" | cut -d: -f1)" ] && ok "livrer : détection avant le push" || ko "livrer : ordre"
 
+# skills draft et livrer : PR draft tant que non relue, prête ensuite
+Dr="$RACINE/skills/draft/SKILL.md"
+[ -f "$Dr" ] && grep -q '^name: draft$' "$Dr" && ! grep -q '^disable-model-invocation' "$Dr" \
+  && grep -qF '`gh pr create --draft`' "$Dr" && ! grep -qF 'gh pr ready' "$Dr" && grep -qF 'gh pr view --json number,isDraft,state' "$Dr" \
+  && grep -q 'PR déjà prête' "$Dr" && grep -q 'nouvelle branche nécessaire' "$Dr" && grep -qF 'ne réessaie pas sans `--draft`' "$Dr" \
+  && grep -qF 'git grep -q ready_for_review origin/main' "$Dr" && ok "draft : draft et refus" || ko "draft : draft et refus"
+FILTRE='select(.createdAt >= "<T0>" and .conclusion != "skipped")'
+grep -qF 'gh pr ready <n>' "$L" && grep -qF 'gh pr edit <n> --body-file' "$L" && grep -qF 'T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)' "$L" \
+  && [ "$(grep -oF "$FILTRE" "$L" | wc -l)" -ge 3 ] && ! grep -F 'gh run list --branch' "$L" | grep -vqF "$FILTRE" \
+  && ok "livrer : gh pr ready et boucle filtrée" || ko "livrer : gh pr ready et boucle filtrée"
+
 # concurrency : dans tests seulement (le dossier $O a été vidé du fichier tests plus haut : régénération)
 python3 "$G" --depot "$TMP/tout" --ref $SHA --sortie "$O" >/dev/null 2>&1
 grep -q '^concurrency:' "$T" && grep -qF 'group: kit-perso-tests-${{ github.ref }}' "$T" && grep -q 'cancel-in-progress: true' "$T" && ! grep -q 'concurrency' "$D" \

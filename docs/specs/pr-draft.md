@@ -109,7 +109,7 @@ Section « Fin de livraison », remplacer « Après `gh pr create` » par « Apr
 - [x] L2 — rappel-clear adapté au draft (étape 2)
   Fichiers : `hooks/rappel-clear.py`, `tests/test_hooks.sh`
   Fait quand : cas `rappel-clear *` et `garde-git laisse passer gh pr *` verts — `bash tests/test_hooks.sh`
-- [ ] L3 — skills draft et livrer, agents, README (étape 3)
+- [x] L3 — skills draft et livrer, agents, README (étape 3)
   Fichiers : `skills/draft/SKILL.md`, `skills/livrer/SKILL.md`, `skills/ci-projet/SKILL.md`, `agents/codeur.md`, `agents/relecteur.md`, `README.md`, `tests/test_ci_projet.sh`
   Fait quand : cas `draft : *` et `livrer : *` verts — `bash tests/test_ci_projet.sh`
 - [ ] L4 — version 3.13.0 et CHANGELOG (étape 4)
