@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.16.1 — 2026-12-23
+
+- Corrige le faux positif « sed s///e » de `garde-deps` : les délimiteurs échappés et les commandes enchaînées sont pris en compte, et le drapeau `e` est aussi détecté après une adresse ou une espace (#60).
+
 ## 3.16.0 — 2026-12-23
 
 - Rapports des agents : `codeur` et `relecteur` ne rendent le leur qu'une fois leurs tâches d'arrière-plan terminées ou arrêtées (ligne `Arrière-plan : aucun`, #62).

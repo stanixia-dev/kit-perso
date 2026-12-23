@@ -137,7 +137,13 @@ for c in 'cargo add bon' 'pnpm add @scope/ok@1.0.0' 'cargo add mixte' \
          'sed -i "114s|a|python3 ~/.claude/plugins/x.py|" tests/test_hooks.sh' 'sed -i -e "s|a|.claude/hooks|" t.sh' \
          'sed -i --expression=s/a/.github\/workflows/ t.sh' 'echo "it'"'"'s" ok' \
          'wget -q https://x.io/a' 'awk 1 ~/.claude/settings.json' 'sed -n 1p ~/.claude/settings.json' 'sed -n 1,5p f' 'sed -i s/a/b/ src/x.rs' \
-         "sed -i -e 's/x/y/' -e 's/a/b/' src/x.rs" "find . -name '*.rs' -exec grep x {} +" 'cp a b'; do
+         "sed -i -e 's/x/y/' -e 's/a/b/' src/x.rs" "find . -name '*.rs' -exec grep x {} +" 'cp a b' \
+         "sed -i 's/^- \[ \] L11 /- [x] L11 /' docs/specs/x.md" \
+         "sed -i 's/^- \[ \] L11 /- [x] L11 cargo add bon \/etc /' docs/specs/x.md" \
+         "sed -i 's/a/cargo add bon/; s/b/\/evo/' docs/specs/x.md" \
+         "sed -i 's/a/cargo add bon/"$'\n'"s,b,/env,' docs/specs/x.md" \
+         "sed -i 's/a/cargo add bon/w notes/evo.txt' docs/specs/x.md" \
+         "sed -i 's|cargo add bon \| e|x\|e|g' docs/specs/x.md"; do
   [ "$(code_deps "$c")" = 0 ] && [ -z "$(sortie_deps "$c")" ] && ok "garde-deps laisse passer $c" || ko "garde-deps $c"
 done
 for c in 'npm install gpl-pkg' 'npm i sanslicence' 'yarn add prive' 'npm add deprecie' 'cargo add colle' \
@@ -162,6 +168,10 @@ for c in 'npm install gpl-pkg' 'npm i sanslicence' 'yarn add prive' 'npm add dep
          'sed -i --expr=s/a/b/ ~/.claude/settings.json' 'find . -exec true \; -exec npm i gpl-pkg \;' \
          'find . -exec true \; -exec cp a ~/.claude/settings.json \;' "find . -exec sh -c 'npm i gpl-pkg' \\;" \
          "sed -i 'w ~/.claude/settings.json' f" "sed -i 's/a/b/w ~/.claude/settings.json' f" "sed -i '1e npm i gpl-pkg' f" \
+         "cargo add bon; sed 's/a/b/e' f" "cargo add bon; sed 's/a/b/ge' f" "cargo add bon; sed 's|a|b|e' f" \
+         "cargo add bon; sed 's/a\/b/c\/d/e' f" "cargo add bon; sed 's/x/y/; s/a/b/e' f" "cargo add bon; sed 's/x/y/"$'\n'"s/a/b/e' f" \
+         "cargo add bon; sed 's/a/id/ e' f" "cargo add bon; sed '1s/a/b/e' f" "cargo add bon; sed '/x/,\$s/a/b/e' f" \
+         "cargo add bon; sed 's/[/]/id/e' f" "cargo add bon; sed 's/[^]/[:alpha:]]/id/e' f" "cargo add bon; sed 's/[\]/id/e' f" \
          'echo `echo # `; npm i gpl-pkg' 'echo "it'"'"'s" `npm i gpl-pkg`' 'echo "it'"'"'s $(npm i gpl-pkg)"' \
          'sed -i -e x .github/workflows/ci.yml' 'sed -i -e x -e y ~/.claude/settings.json' \
          'yarn global add gpl-pkg' 'echo x > .garde-deps-exceptions' 'sed -i s/a/b/ ~/.claude/settings.json' \

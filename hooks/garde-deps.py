@@ -266,8 +266,15 @@ def script_du_plugin(t):
         not any(m in t for m in MOTIFS if m != ".claude/plugins")
 
 SED_ECRIT = re.compile(r"[wW]\s*[^\s;}]*(?:\.claude|\.github|\.garde-)")
-SED_E_CMD = re.compile(r"(?:^|[;{}\n])\s*(?:\d+|\$|/(?:[^/\\]|\\.)*/|[,~+!\s])*e\s+(\S[^\n]*)")
-SED_S_E = re.compile(r"(?:^|[;{}\n])\s*s(.).*?\1.*?\1[a-zA-Z0-9]*e")
+# Début d'une commande sed (début du script, `;`, `{`, `}` ou retour à la ligne) puis ses adresses éventuelles
+SED_DEBUT = r"(?:^|[;{}\n])(?:[\d$,~+!]|[^\S\n]|/(?:[^/\\]|\\.)*/)*"
+SED_E_CMD = re.compile(SED_DEBUT + r"e\s+(\S[^\n]*)")
+# Champs de `s` : un délimiteur échappé, ou placé dans un [crochet] du motif, ne ferme pas le champ
+SED_CROCHET = r"\[\^?\]?(?:\[([:.=])[^\n]+?\2\]|\\(?P=d)|(?!\\(?P=d)|\[[:.=])[^\]\n])*\]"
+SED_MOTIF = r"(?:\\[\s\S]|(?!(?P=d))(?:" + SED_CROCHET + r"|[^\\\n\[]))*"
+SED_REMPL = r"(?:\\[\s\S]|(?!(?P=d))[^\\\n])*"
+# Drapeau `e` après le délimiteur final, parmi les autres drapeaux (`w` exclu : le reste est un nom de fichier)
+SED_S_E = re.compile(SED_DEBUT + r"s(?P<d>[^\\\n])" + SED_MOTIF + r"(?P=d)" + SED_REMPL + r"(?P=d)[gpiImM0-9 \t]*e")
 
 def decoupe_sed(args):
     """([scripts], [fichiers et autres arguments]) d'un `sed` : scripts = valeurs de -e/--expression (préfixes admis),
