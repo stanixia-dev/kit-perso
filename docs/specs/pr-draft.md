@@ -106,7 +106,7 @@ Section « Fin de livraison », remplacer « Après `gh pr create` » par « Apr
 - [x] L1 — CI générée qui saute les drafts (étape 1)
   Fichiers : `skills/ci-projet/modele-tests.yml`, `skills/ci-projet/modele-deps.yml`, `skills/ci-projet/genere-ci.py`, `tests/test_ci_projet.sh`
   Fait quand : cas `draft : *` verts — `bash tests/test_ci_projet.sh`
-- [ ] L2 — rappel-clear adapté au draft (étape 2)
+- [x] L2 — rappel-clear adapté au draft (étape 2)
   Fichiers : `hooks/rappel-clear.py`, `tests/test_hooks.sh`
   Fait quand : cas `rappel-clear *` et `garde-git laisse passer gh pr *` verts — `bash tests/test_hooks.sh`
 - [ ] L3 — skills draft et livrer, agents, README (étape 3)
