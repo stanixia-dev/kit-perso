@@ -137,7 +137,16 @@ for c in 'cargo add bon' 'pnpm add @scope/ok@1.0.0' 'cargo add mixte' \
          'sed -i "114s|a|python3 ~/.claude/plugins/x.py|" tests/test_hooks.sh' 'sed -i -e "s|a|.claude/hooks|" t.sh' \
          'sed -i --expression=s/a/.github\/workflows/ t.sh' 'echo "it'"'"'s" ok' \
          'wget -q https://x.io/a' 'awk 1 ~/.claude/settings.json' 'sed -n 1p ~/.claude/settings.json' 'sed -n 1,5p f' 'sed -i s/a/b/ src/x.rs' \
-         "sed -i -e 's/x/y/' -e 's/a/b/' src/x.rs" "find . -name '*.rs' -exec grep x {} +" 'cp a b'; do
+         "sed -i -e 's/x/y/' -e 's/a/b/' src/x.rs" "find . -name '*.rs' -exec grep x {} +" 'cp a b' \
+         "sed -i 's/^- \[ \] L11 /- [x] L11 /' docs/specs/x.md" \
+         "sed -i 's/^- \[ \] L11 /- [x] L11 cargo add bon \/etc /' docs/specs/x.md" \
+         "sed -i 's/a/cargo add bon/; s/b/\/evo/' docs/specs/x.md" \
+         "sed -i 's/a/cargo add bon/"$'\n'"s,b,/env,' docs/specs/x.md" \
+         "sed -i 's/a/cargo add bon/w notes/evo.txt' docs/specs/x.md" \
+         "sed -i 's|cargo add bon \| e|x\|e|g' docs/specs/x.md" \
+         "cargo add bon; sed -i 's/[[:space:]]*$//' f" "cargo add bon; sed -n '/x/Ip' f" "cargo add bon; sed -e 's/a/e/' f" \
+         "cargo add bon; sed '/foo/d;s/a/b/' f" "cargo add bon; sed -n '\,a/e,p' f" "cargo add bon; sed '/[/]/Md' f" \
+         "cargo add bon; sed '/e/d' f" "cargo add bon; sed -e 's/x/y/' -e '\$a fin de ligne' f"; do
   [ "$(code_deps "$c")" = 0 ] && [ -z "$(sortie_deps "$c")" ] && ok "garde-deps laisse passer $c" || ko "garde-deps $c"
 done
 for c in 'npm install gpl-pkg' 'npm i sanslicence' 'yarn add prive' 'npm add deprecie' 'cargo add colle' \
@@ -162,6 +171,15 @@ for c in 'npm install gpl-pkg' 'npm i sanslicence' 'yarn add prive' 'npm add dep
          'sed -i --expr=s/a/b/ ~/.claude/settings.json' 'find . -exec true \; -exec npm i gpl-pkg \;' \
          'find . -exec true \; -exec cp a ~/.claude/settings.json \;' "find . -exec sh -c 'npm i gpl-pkg' \\;" \
          "sed -i 'w ~/.claude/settings.json' f" "sed -i 's/a/b/w ~/.claude/settings.json' f" "sed -i '1e npm i gpl-pkg' f" \
+         "cargo add bon; sed 's/a/b/e' f" "cargo add bon; sed 's/a/b/ge' f" "cargo add bon; sed 's|a|b|e' f" \
+         "cargo add bon; sed 's/a\/b/c\/d/e' f" "cargo add bon; sed 's/x/y/; s/a/b/e' f" "cargo add bon; sed 's/x/y/"$'\n'"s/a/b/e' f" \
+         "cargo add bon; sed 's/a/id/ e' f" "cargo add bon; sed '1s/a/b/e' f" "cargo add bon; sed '/x/,\$s/a/b/e' f" \
+         "cargo add bon; sed 's/[/]/id/e' f" "cargo add bon; sed 's/[^]/[:alpha:]]/id/e' f" "cargo add bon; sed 's/[\]/id/e' f" \
+         "echo 'npm i gpl-pkg' | sed '/npm/Is/x*//e'" "echo 'npm i gpl-pkg' | sed '/npm/ M s/x*//e'" "echo 'npm i gpl-pkg' | sed '\,npm,s/x*//e'" \
+         "echo 'npm i gpl-pkg' | sed '\,[,],Is/x*//e'" "echo 'npm i gpl-pkg' | sed '/[/]/s/x*//e'" "sed '/x/Ie npm i gpl-pkg' f" "sed '/[/]/e npm i gpl-pkg' f" \
+         "echo 'npm i gpl-pkg' | sed e" "echo 'npm i gpl-pkg' | sed '1e'" "echo 'npm i gpl-pkg' | sed 's/x*//;e'" \
+         "echo 'npm i gpl-pkg' | sed -n '/npm/{e}'" "echo 'npm i gpl-pkg' | sed -e e -e d" "echo 'npm i gpl-pkg' | sed '\$!e # x'" \
+         "echo 'npm i gpl-pkg' | sed '/npm/I e'" "echo 'npm i gpl-pkg' | sed 'e"$'\n'"d'" \
          'echo `echo # `; npm i gpl-pkg' 'echo "it'"'"'s" `npm i gpl-pkg`' 'echo "it'"'"'s $(npm i gpl-pkg)"' \
          'sed -i -e x .github/workflows/ci.yml' 'sed -i -e x -e y ~/.claude/settings.json' \
          'yarn global add gpl-pkg' 'echo x > .garde-deps-exceptions' 'sed -i s/a/b/ ~/.claude/settings.json' \
@@ -209,6 +227,14 @@ for c in 'npm install gpl-pkg' 'npm i sanslicence' 'yarn add prive' 'npm add dep
          "node -e \"require('f'+'s')['wr'+'iteFileSync']('/home/u/.claude/settings.json','x')\"" \
          "php -r 'unlink(\"/home/u/.claude/settings.json\");'"; do
   [ "$(code_deps "$c")" = 2 ] && ok "garde-deps bloque $c" || ko "garde-deps $c"
+done
+# un motif répété ne doit pas emballer les regex de `sed` (hook hors délai = vérification sautée)
+for motif_sed in '[[:space:]]' '[^]]' '[]]'; do
+  r=""; for _ in {1..40}; do r+=$motif_sed; done
+  for c in "npm i gpl-pkg; sed -i 's/$r/x/' f" "npm i gpl-pkg; sed -i '/$r/d' f"; do
+    json_cmd "$c" | timeout 5 env $DEPS_ENV python3 hooks/garde-deps.py >/dev/null 2>&1
+    [ $? = 2 ] && ok "garde-deps bloque vite $motif_sed" || ko "garde-deps lent ou passant : $c"
+  done
 done
 # gh api : liste blanche (lecture libre, écriture limitée aux milestones)
 for c in 'gh api -X POST repos/o/r/merges -f base=main -f head=x' 'gh api repos/o/r/merges -f base=main' 'gh api repos/o/r/pulls/1/merge -X PUT' \

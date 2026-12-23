@@ -266,8 +266,24 @@ def script_du_plugin(t):
         not any(m in t for m in MOTIFS if m != ".claude/plugins")
 
 SED_ECRIT = re.compile(r"[wW]\s*[^\s;}]*(?:\.claude|\.github|\.garde-)")
-SED_E_CMD = re.compile(r"(?:^|[;{}\n])\s*(?:\d+|\$|/(?:[^/\\]|\\.)*/|[,~+!\s])*e\s+(\S[^\n]*)")
-SED_S_E = re.compile(r"(?:^|[;{}\n])\s*s(.).*?\1.*?\1[a-zA-Z0-9]*e")
+# Champs de `s` et regex d'adresse : un délimiteur échappé, ou placé dans un [crochet], ne ferme pas le champ.
+# Chaque texte n'a qu'une lecture (`[^]`, `[]` et `[:classe:]` compris), sinon le retour arrière devient exponentiel.
+def sed_motif(delim, classe):
+    """Regex d'un champ de motif délimité par `delim` (regex) ; `classe` : nom de groupe, unique dans l'expression."""
+    crochet = (r"\[(?:\^\]|\^(?!\])|\]|(?![\^\]]))(?:\[(?P<" + classe + r">[:.=])(?:(?!(?P=" + classe + r")\])[^\n])+(?P="
+               + classe + r")\]|\\" + delim + r"|(?!\\" + delim + r"|\[[:.=])[^\]\n])*\]")
+    return r"(?:\\[\s\S]|(?!" + delim + r")(?:" + crochet + r"|[^\\\n\[]))*"
+
+# Début d'une commande sed (début du script, `;`, `{`, `}` ou retour à la ligne) puis ses adresses éventuelles
+# (`/re/` ou `\,re,`, drapeaux `I`/`M`)
+SED_DEBUT = (r"(?:^|[;{}\n])(?:[\d$,~+!IM]|[^\S\n]|/" + sed_motif("/", "c1") + r"/|\\(?P<a>[^\\\n])"
+             + sed_motif("(?P=a)", "c2") + r"(?P=a))*")
+SED_E_CMD = re.compile(SED_DEBUT + r"e\s+(?P<cmd>\S[^\n]*)")
+SED_E_SEUL = re.compile(SED_DEBUT + r"e[^\S\n]*(?=[;}\n#]|$)")  # `e` sans argument : exécute la ligne lue
+SED_REMPL = r"(?:\\[\s\S]|(?!(?P=d))[^\\\n])*"
+# Drapeau `e` après le délimiteur final, parmi les autres drapeaux (`w` exclu : le reste est un nom de fichier)
+SED_S_E = re.compile(SED_DEBUT + r"s(?P<d>[^\\\n])" + sed_motif("(?P=d)", "c3") + r"(?P=d)" + SED_REMPL
+                     + r"(?P=d)[gpiImM0-9 \t]*e")
 
 def decoupe_sed(args):
     """([scripts], [fichiers et autres arguments]) d'un `sed` : scripts = valeurs de -e/--expression (préfixes admis),
@@ -454,9 +470,9 @@ def analyse(cmd, prof=0, ecritures=None):
         if base == "sed":
             for sc in decoupe_sed(toks[1:])[0]:
                 for m in SED_E_CMD.finditer(sc):  # commande `e` : exécute une commande shell
-                    out += analyse(m.group(1), prof + 1, ecritures)
-                if SED_S_E.search(sc) and risque(cmd):
-                    raise Illisible("sed s///e exécute du shell non analysable")
+                    out += analyse(m.group("cmd"), prof + 1, ecritures)
+                if (SED_S_E.search(sc) or SED_E_SEUL.search(sc)) and risque(cmd):
+                    raise Illisible("sed `e` ou `s///e` exécute du shell non analysable")
         cible = ecriture_protegee(toks)
         if cible:
             ecritures.append(cible)
