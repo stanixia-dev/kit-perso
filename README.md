@@ -257,7 +257,8 @@ Pas de `Read(**/.env.*)` : un refus l'emporte sur tout et rendrait `.env.example
 ## Briefs
 
 - Le brief de l'orchestrateur au codeur, avec ou sans lots (`Objectif`, `Branche`, `Fichiers`, `Contraintes`, `Fait quand`) peut porter une ligne `Autorisations : <ce que l'utilisateur a explicitement autorisé, avec la date>` (`aucune` sinon), reportée de la mémoire de l'orchestrateur ; elle n'autorise pas à contourner un hook ou un refus : si une action reste refusée, le codeur s'arrête et le signale au rapport.
-- Le brief de l'orchestrateur au relecteur reprend les lignes `Banc : <script> — … sur <sha>` du rapport du codeur, quand il y en a (voir « Scripts de banc »).
+- Le brief de l'orchestrateur au relecteur reprend la ligne `Testé sur : <sha court>` du rapport du codeur et ses lignes `Banc : <script> — … sur <sha>`, quand il y en a (voir « Scripts de banc »). Si `Testé sur` manque ou diffère du HEAD, le relecteur relance les tests : écart mineur, bloquant s'il ne peut pas les relancer.
+- Le codeur et le relecteur ne rendent leur rapport qu'une fois leurs tâches d'arrière-plan terminées ou arrêtées (ligne `Arrière-plan : aucun`).
 
 ## Agents sobres
 

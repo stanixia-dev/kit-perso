@@ -142,6 +142,12 @@ for a in codeur relecteur; do
     && ok "rapport : arrière-plan $a" || ko "rapport : arrière-plan $a"
 done
 
+# SHA testé (#63)
+consigne codeur '`Testé sur : <sha court>`' && consigne codeur 'git rev-parse --short HEAD' \
+  && ok "rapport : SHA testé codeur" || ko "rapport : SHA testé codeur"
+consigne relecteur '`Testé sur : <sha court>`' && consigne relecteur 'tests non relancés sur' \
+  && ok "rapport : SHA testé relecteur" || ko "rapport : SHA testé relecteur"
+
 # doc
 V=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$RACINE/.claude-plugin/plugin.json")
 [ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " \
