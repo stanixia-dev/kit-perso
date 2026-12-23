@@ -1,0 +1,56 @@
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (X.Y.Z) ; vide = version de plugin.json"
+        required: false
+        default: ""
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Tag et release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DEMANDEE: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          courante=$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["version"])')
+          v=${DEMANDEE:-$courante}
+          if ! [[ $v =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::version invalide : '$v' (attendu X.Y.Z)"; exit 1
+          fi
+          tag="v$v"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag déjà présente : rien à faire"; exit 0
+          fi
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v t="## $v — " 'index($0, t) == 1 { dedans = 1; next }
+            dedans && /^## / { exit }
+            dedans { print }' CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error file=CHANGELOG.md::section « ## $v — AAAA-MM-JJ » absente ou vide"; exit 1
+          fi
+          cible=$(git log --first-parent --diff-merges=first-parent --no-patch --format=%H \
+            -S"\"version\": \"$v\"" HEAD -- .claude-plugin/plugin.json | tail -n 1)
+          if [[ -z $cible ]]; then
+            echo "::error::aucun commit de main n'introduit la version $v dans plugin.json"; exit 1
+          fi
+          if [[ $v == "$courante" ]]; then latest=--latest; else latest=--latest=false; fi
+          gh release create "$tag" --target "$cible" --title "$tag" --notes-file "$notes" "$latest"
+          echo "release $tag publiée sur $cible"
