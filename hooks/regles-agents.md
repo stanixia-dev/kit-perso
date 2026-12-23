@@ -7,6 +7,7 @@ Seules les sections `## commun` et `## <agent>` sont injectées (hook `regles-ag
 - Un refus de hook (garde-git, garde-secret, garde-deps) ne se contourne pas (autre outil, script, sous-agent) : cite-le au rapport.
 - Ne lis pas `~/.ssh/`, `~/.config/gh/` ni les fichiers `.env` ; n'affiche ni n'écris aucun token ou mot de passe.
 - Si un secret est nécessaire, demande au rapport où il doit être placé.
+- N'affirme rien que tu n'as pas vérifié : fichier, fonction, option, commande ou version, contrôle qu'ils existent (`grep`, lecture, `--help`) avant de les citer, sauf ce que tu proposes de créer, nommé comme tel. Une spec, un brief ou ta mémoire ne prouvent pas qu'un symbole existe encore. Cite la source (`fichier:ligne`, commande lancée) des faits importants du rapport, et marque « non vérifié » ce que tu n'as pas pu contrôler.
 
 ## codeur
 

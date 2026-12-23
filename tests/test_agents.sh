@@ -136,7 +136,8 @@ declare_hook SubagentStop arbre-propre.py && ok "hooks.json : SubagentStop" || k
 declare_hook SessionStart alerte-disque.py && ok "hooks.json : SessionStart" || ko "hooks.json : SessionStart"
 
 # doc
-grep -q '"version": "3.11.0"' "$RACINE/.claude-plugin/plugin.json" && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -q '^## 3\.11\.0 — ' \
+V=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$RACINE/.claude-plugin/plugin.json")
+[ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " \
   && ok "doc : version" || ko "doc : version"
 grep -q '^## Agents sobres' "$RACINE/README.md" && grep -q 'KIT_PERSO_SEUIL_DISQUE' "$RACINE/README.md" && ok "doc : README" || ko "doc : README"
 
