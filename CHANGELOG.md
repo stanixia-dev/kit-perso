@@ -3,7 +3,7 @@
 ## 3.14.0 — 2026-12-23
 
 - Tags et releases automatiques : un workflow `release` crée le tag `v<version>` et publie la release GitHub (section du CHANGELOG) à chaque fusion sur `main`, avec rattrapage manuel d'une version par lancement. README : section « Tags et releases ».
-- Le fichier `.github/workflows/release.yml` est à poser par l'utilisateur (contenu dans `docs/specs/archives/tags-releases.md`).
+- Le fichier `.github/workflows/release.yml` est posé par l'utilisateur, jamais écrit par un agent (contenu de référence dans `docs/specs/archives/tags-releases.md`).
 
 ## 3.13.0 — 2026-12-23
 
