@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.14.0 — 2026-12-23
+
+- Tags et releases automatiques : un workflow `release` crée le tag `v<version>` et publie la release GitHub (section du CHANGELOG) à chaque fusion sur `main`, avec rattrapage manuel d'une version par lancement. README : section « Tags et releases ».
+- Le fichier `.github/workflows/release.yml` est posé par l'utilisateur, jamais écrit par un agent (contenu de référence dans `docs/specs/archives/tags-releases.md`).
+
 ## 3.13.0 — 2026-12-23
 
 - Flux « PR en draft » : nouvelle skill `/kit-perso:draft` (pousse après chaque commit et ouvre la PR en draft, sans CI ni relecture) ; `livrer` passe la PR en prête (`gh pr ready`) après relecture OK et ne suit que les runs créés depuis, hors `skipped`. ci-projet : les workflows se déclenchent sur `ready_for_review` et tous leurs jobs sautent les PR draft. `rappel-clear` : muet sur `gh pr create --draft`, `gh pr ready --undo` et l'aide, actif après `gh pr ready`.

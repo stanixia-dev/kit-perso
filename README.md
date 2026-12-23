@@ -35,6 +35,22 @@ claude plugin marketplace update kit-perso && claude plugin update kit-perso@kit
 
 puis redémarrer Claude Code. Pour développer sans installer : `claude --plugin-dir <chemin du dépôt>`.
 
+## Tags et releases
+
+Le workflow `release` (`.github/workflows/release.yml` de ce dépôt) s'exécute à chaque push sur `main`, donc à chaque fusion de PR : il lit la version de `.claude-plugin/plugin.json`, crée le tag `v<version>` s'il manque et publie la release GitHub, dont le corps est la section `## X.Y.Z — AAAA-MM-JJ` de `CHANGELOG.md`. Si la release existe déjà, il ne fait rien.
+
+**Commit tagué** : le premier commit de la lignée first-parent de `main` qui introduit la version dans `plugin.json`, soit le commit de fusion de la PR, au push comme au rattrapage. Un tag déjà présent sans release est gardé tel quel.
+
+**Rattrapage** d'une version sans release, une par lancement (onglet Actions, workflow `release`, « Run workflow » sur `main`, ou en ligne de commande) :
+
+```
+gh workflow run release.yml -f version=X.Y.Z
+```
+
+Le run échoue sans rien créer si la version n'est pas au format `X.Y.Z`, si sa section au CHANGELOG est absente ou vide, ou si aucun commit de `main` ne l'introduit. Seule la version courante de `plugin.json` est marquée « Latest ».
+
+**Installation du workflow** : c'est l'utilisateur qui le pose, en copiant à l'identique le bloc YAML de `docs/specs/archives/tags-releases.md` (section « Conception ») dans `.github/workflows/release.yml`. L'agent n'écrit pas ce fichier : `garde-deps` refuse ce chemin.
+
 ## Ajouter un élément
 
 - Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `draft` et `livrer` : l'orchestrateur les lance de lui-même (`draft` après chaque commit, `livrer` après une relecture OK), pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
