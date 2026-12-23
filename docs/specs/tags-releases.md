@@ -136,7 +136,7 @@ git diff --quiet origin/main -- .github/workflows/tests.yml .github/workflows/de
 
 ## Lots
 
-- [ ] L1 — Documenter le workflow dans le README (étape 1)
+- [x] L1 — Documenter le workflow dans le README (étape 1)
   Fichiers : `README.md`
   Fait quand : section présente — `grep -q '^## Tags et releases' README.md && bash tests/test_hooks.sh`
 - [ ] L2 — Version 3.14.0, CHANGELOG, clôture et archivage de la spec (étapes 2-3)
