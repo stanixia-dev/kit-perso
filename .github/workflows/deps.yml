@@ -1,14 +1,12 @@
 name: deps
 on:
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
 permissions:
   contents: read
 jobs:
   # pull_request_target exécute le workflow de main : la PR ne peut ni modifier ni retirer ce contrôle.
   # Aucun code de la PR n'est exécuté : ses manifestes sont lus comme données par git.
   deps:
-    if: ${{ !github.event.pull_request.draft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
