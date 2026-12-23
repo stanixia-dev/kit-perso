@@ -3,6 +3,7 @@
 ## 3.16.1 — 2026-12-23
 
 - Corrige le faux positif « sed s///e » de `garde-deps` : les délimiteurs échappés et les commandes enchaînées sont pris en compte, et le drapeau `e` est aussi détecté après une adresse ou une espace (#60).
+- `garde-deps` : un `sed` qui répète des crochets (`[[:space:]]`) n'emballe plus l'analyse au point de dépasser le délai du hook ; la commande `e` sans argument et les adresses `\,re,`, `/re/I`, `/re/M` ou à crochets ne contournent plus la détection (#60).
 
 ## 3.16.0 — 2026-12-23
 
