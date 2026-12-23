@@ -76,20 +76,20 @@ Chaque agent du kit ne charge que ce dont il a besoin : modèle et effort inchan
 
 ## Critères d'acceptation
 
-- [ ] Les 4 agents ont `omitClaudeMd: true` et `disallowedTools` avec `Skill`, `Agent`, `mcp__*` ; `explorateur` a `maxTurns: 20` ; aucun n'a `mcpServers`, `hooks` ni `permissionMode` — test : `bash tests/test_agents.sh` (frontmatter : …)
-- [ ] (non-régression) `model`, `effort` et `tools` des 4 agents inchangés — test : `bash tests/test_agents.sh` (frontmatter : modèle inchangé …)
-- [ ] Le plugin reste valide — test : `claude plugin validate --strict .`
-- [ ] `kit-perso:codeur` et `codeur` reçoivent `hookEventName` `SubagentStart` et un `additionalContext` avec une règle `commun` et la règle d'attribution ; `kit-perso:explorateur` reçoit `commun` sans règle `codeur` — test : `bash tests/test_agents.sh` (regles : codeur, codeur sans préfixe, explorateur)
-- [ ] Une section `## codeur` de `regles-locales.md` (dans `$CLAUDE_PLUGIN_DATA`) est ajoutée pour le codeur, pas pour le relecteur ; fichier absent : aucune erreur — test : `bash tests/test_agents.sh` (regles : locales codeur, locales absentes relecteur)
-- [ ] (négatif) `agent_type` `general-purpose` ou `autre:codeur`, ou JSON illisible : stdout vide, sortie 0 — test : `bash tests/test_agents.sh` (regles : agent étranger, JSON illisible)
-- [ ] `hooks/regles-agents.md` ne contient ni `/home/` ni nom de modèle (`opus`, `sonnet`, `haiku`) — test : `bash tests/test_agents.sh` (regles : fichier générique)
-- [ ] Codeur, arbre avec un fichier suivi modifié ou un fichier non suivi : `decision` `block`, raison citant le fichier ; 12 fichiers sales : 10 cités et `et 2 autres` — test : `bash tests/test_agents.sh` (arbre : modifié, non suivi, liste tronquée)
-- [ ] (négatif) Arbre propre, `stop_hook_active` vrai, agent `kit-perso:relecteur` ou `cwd` hors dépôt : stdout vide, sortie 0 — test : `bash tests/test_agents.sh` (arbre : propre, relance unique, autre agent, hors dépôt)
-- [ ] Disque simulé `851 149` (86 %) : `systemMessage` avec `86 %` et `additionalContext` `SessionStart` ; `85 15` : stdout vide ; `KIT_PERSO_SEUIL_DISQUE=90` avec `86 14` : stdout vide — test : `bash tests/test_agents.sh` (disque : au-dessus, au seuil, seuil réglé)
-- [ ] (négatif) `KIT_PERSO_SEUIL_DISQUE=abc` ou `150` : `seuil invalide` sur stderr, défaut 85 appliqué, sortie 0 — test : `bash tests/test_agents.sh` (disque : seuil invalide)
-- [ ] `hooks.json` est du JSON valide et déclare `regles-agents.py` (SubagentStart), `arbre-propre.py` (SubagentStop), `alerte-disque.py` (SessionStart) — test : `bash tests/test_agents.sh` (hooks.json : nouvelles entrées)
-- [ ] (non-régression) Toute la suite du kit passe, entrées existantes de `hooks.json` inchangées — test : `bash tests/test_hooks.sh`
-- [ ] Version 3.11.0 dans `plugin.json` et en tête du CHANGELOG ; README : section `## Agents sobres` et `KIT_PERSO_SEUIL_DISQUE` présents — test : `bash tests/test_agents.sh` (doc : version, README)
+- [x] Les 4 agents ont `omitClaudeMd: true` et `disallowedTools` avec `Skill`, `Agent`, `mcp__*` ; `explorateur` a `maxTurns: 20` ; aucun n'a `mcpServers`, `hooks` ni `permissionMode` — test : `bash tests/test_agents.sh` (frontmatter : …)
+- [x] (non-régression) `model`, `effort` et `tools` des 4 agents inchangés — test : `bash tests/test_agents.sh` (frontmatter : modèle inchangé …)
+- [x] Le plugin reste valide — test : `claude plugin validate --strict .`
+- [x] `kit-perso:codeur` et `codeur` reçoivent `hookEventName` `SubagentStart` et un `additionalContext` avec une règle `commun` et la règle d'attribution ; `kit-perso:explorateur` reçoit `commun` sans règle `codeur` — test : `bash tests/test_agents.sh` (regles : codeur, codeur sans préfixe, explorateur)
+- [x] Une section `## codeur` de `regles-locales.md` (dans `$CLAUDE_PLUGIN_DATA`) est ajoutée pour le codeur, pas pour le relecteur ; fichier absent : aucune erreur — test : `bash tests/test_agents.sh` (regles : locales codeur, locales absentes relecteur)
+- [x] (négatif) `agent_type` `general-purpose` ou `autre:codeur`, ou JSON illisible : stdout vide, sortie 0 — test : `bash tests/test_agents.sh` (regles : agent étranger, JSON illisible)
+- [x] `hooks/regles-agents.md` ne contient ni `/home/` ni nom de modèle (`opus`, `sonnet`, `haiku`) — test : `bash tests/test_agents.sh` (regles : fichier générique)
+- [x] Codeur, arbre avec un fichier suivi modifié ou un fichier non suivi : `decision` `block`, raison citant le fichier ; 12 fichiers sales : 10 cités et `et 2 autres` — test : `bash tests/test_agents.sh` (arbre : modifié, non suivi, liste tronquée)
+- [x] (négatif) Arbre propre, `stop_hook_active` vrai, agent `kit-perso:relecteur` ou `cwd` hors dépôt : stdout vide, sortie 0 — test : `bash tests/test_agents.sh` (arbre : propre, relance unique, autre agent, hors dépôt)
+- [x] Disque simulé `851 149` (86 %) : `systemMessage` avec `86 %` et `additionalContext` `SessionStart` ; `85 15` : stdout vide ; `KIT_PERSO_SEUIL_DISQUE=90` avec `86 14` : stdout vide — test : `bash tests/test_agents.sh` (disque : au-dessus, au seuil, seuil réglé)
+- [x] (négatif) `KIT_PERSO_SEUIL_DISQUE=abc` ou `150` : `seuil invalide` sur stderr, défaut 85 appliqué, sortie 0 — test : `bash tests/test_agents.sh` (disque : seuil invalide)
+- [x] `hooks.json` est du JSON valide et déclare `regles-agents.py` (SubagentStart), `arbre-propre.py` (SubagentStop), `alerte-disque.py` (SessionStart) — test : `bash tests/test_agents.sh` (hooks.json : nouvelles entrées)
+- [x] (non-régression) Toute la suite du kit passe, entrées existantes de `hooks.json` inchangées — test : `bash tests/test_hooks.sh`
+- [x] Version 3.11.0 dans `plugin.json` et en tête du CHANGELOG ; README : section `## Agents sobres` et `KIT_PERSO_SEUIL_DISQUE` présents — test : `bash tests/test_agents.sh` (doc : version, README)
 - [ ] Dans une vraie session (`claude --plugin-dir <dépôt>` sur la branche), un `kit-perso:codeur` à qui l'on demande de citer son contexte ne voit pas le CLAUDE.md global, n'a aucun outil `mcp__*` et reçoit ses règles injectées ; noter si les instructions des serveurs MCP, la mémoire et le `CLAUDE.md` du projet sont encore présents — test : manuel (réponse du codeur et transcript de l'agent)
 
 ## Tests
@@ -119,7 +119,7 @@ claude plugin validate --strict .
 - [x] L3 — Arbre propre au SubagentStop du codeur (étape 6)
   Fichiers : `hooks/arbre-propre.py`, `hooks/hooks.json`, `tests/test_agents.sh`, `README.md`
   Fait quand : cas « arbre : … » verts, suite complète verte — `bash tests/test_agents.sh && bash tests/test_hooks.sh`
-- [ ] L4 — Alerte disque au SessionStart, version 3.11.0, CHANGELOG (étapes 7-8)
+- [x] L4 — Alerte disque au SessionStart, version 3.11.0, CHANGELOG (étapes 7-8)
   Fichiers : `hooks/alerte-disque.py`, `hooks/hooks.json`, `tests/test_agents.sh`, `README.md`, `CHANGELOG.md`, `.claude-plugin/plugin.json`
   Fait quand : cas « disque : … », « hooks.json : … » et « doc : … » verts, suite complète verte, plugin valide — `bash tests/test_hooks.sh && claude plugin validate --strict .`
 

@@ -104,6 +104,28 @@ for i in 01 02 03 04 05 06 07 08 09 10 11 12; do touch "$DEPOT/f$i"; done
 r=$(arbre kit-perso:codeur "$DEPOT" | raison)
 [ "$(grep -oE '\bf[0-9]{2}\b' <<<"$r" | wc -l)" = 10 ] && grep -q 'et 2 autres' <<<"$r" && ok "arbre : liste tronquée" || ko "arbre : liste tronquée"
 
+# disque
+DISQUE="$RACINE/hooks/alerte-disque.py"
+disque() { # $1 = "utilisé libre", $2 = seuil (facultatif) ; stderr dans $TMP/err
+  env -u KIT_PERSO_SEUIL_DISQUE ${2+KIT_PERSO_SEUIL_DISQUE="$2"} KIT_PERSO_DISQUE_OCTETS="$1" python3 "$DISQUE" </dev/null 2>"$TMP/err"
+}
+alerte() { # $1 = taux, $2 = seuil ; lit la sortie du hook
+  python3 -c 'import json,sys; d=json.load(sys.stdin); h=d["hookSpecificOutput"]; assert h["hookEventName"]=="SessionStart" and sys.argv[1]+" %" in h["additionalContext"]; assert sys.argv[1]+" %" in d["systemMessage"] and "seuil "+sys.argv[2]+" %" in d["systemMessage"]' "$1" "$2" 2>/dev/null
+}
+disque '851 149' | alerte 86 85 && ok "disque : au-dessus" || ko "disque : au-dessus"
+out=$(disque '85 15'); rc=$?
+[ -f "$DISQUE" ] && [ "$rc" = 0 ] && [ -z "$out" ] && ok "disque : au seuil" || ko "disque : au seuil"
+out=$(disque '86 14' 90); rc=$?
+[ -f "$DISQUE" ] && [ "$rc" = 0 ] && [ -z "$out" ] && disque '91 9' 90 | alerte 91 90 && ok "disque : seuil réglé" || ko "disque : seuil réglé"
+for v in abc 150 -1; do
+  out=$(disque '86 14' "$v"); rc=$?
+  [ "$rc" = 0 ] && alerte 86 85 <<<"$out" && grep -q 'seuil invalide' "$TMP/err" && ok "disque : seuil invalide $v" || ko "disque : seuil invalide $v"
+done
+out=$(disque 'n importe quoi'); rc=$?
+[ -f "$DISQUE" ] && [ "$rc" = 0 ] && [ -z "$out" ] && ok "disque : mesure impossible" || ko "disque : mesure impossible"
+env -u KIT_PERSO_DISQUE_OCTETS python3 "$DISQUE" </dev/null >/dev/null 2>"$TMP/err" && [ ! -s "$TMP/err" ] \
+  && ok "disque : mesure réelle" || ko "disque : mesure réelle"
+
 # hooks.json
 declare_hook() { # $1 = événement, $2 = script
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["hooks"]; assert any(sys.argv[3] in h["command"] and "${CLAUDE_PLUGIN_ROOT}" in h["command"] and "matcher" not in g for g in d[sys.argv[2]] for h in g["hooks"])' \
@@ -111,5 +133,11 @@ declare_hook() { # $1 = événement, $2 = script
 }
 declare_hook SubagentStart regles-agents.py && ok "hooks.json : SubagentStart" || ko "hooks.json : SubagentStart"
 declare_hook SubagentStop arbre-propre.py && ok "hooks.json : SubagentStop" || ko "hooks.json : SubagentStop"
+declare_hook SessionStart alerte-disque.py && ok "hooks.json : SessionStart" || ko "hooks.json : SessionStart"
+
+# doc
+grep -q '"version": "3.11.0"' "$RACINE/.claude-plugin/plugin.json" && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -q '^## 3\.11\.0 — ' \
+  && ok "doc : version" || ko "doc : version"
+grep -q '^## Agents sobres' "$RACINE/README.md" && grep -q 'KIT_PERSO_SEUIL_DISQUE' "$RACINE/README.md" && ok "doc : README" || ko "doc : README"
 
 exit $((ECHECS > 0))

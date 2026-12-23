@@ -1,6 +1,6 @@
 # kit-perso
 
-Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, rappel-clear) et les skills (livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
+Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
 
 ## Installation
 
@@ -17,7 +17,7 @@ Ou en deux temps dans une session :
 /plugin install kit-perso@kit-perso
 ```
 
-Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 4 skills, 5 hooks (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStop). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
+Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 4 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
 
 ## Mise à jour
 
@@ -243,6 +243,8 @@ Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omit
 **Règles injectées** : faute de CLAUDE.md global, le hook `SubagentStart` (`hooks/regles-agents.py`) donne à chaque agent du kit les sections `## commun` et `## <agent>` de `hooks/regles-agents.md`, puis celles de `$CLAUDE_PLUGIN_DATA/regles-locales.md` (repli `~/.claude/plugins/data/kit-perso/`). Ce second fichier, facultatif, est créé par l'utilisateur pour les règles propres à sa machine ; son dossier est protégé contre l'agent. Les autres agents ne reçoivent rien ; toute erreur laisse l'agent démarrer sans règles (message sur stderr).
 
 **Arbre propre** : quand le codeur s'arrête avec un arbre git sale (fichiers modifiés, ou non suivis et non ignorés), `hooks/arbre-propre.py` (`SubagentStop`) le relance une seule fois, avec au plus 10 chemins : commiter le travail vert, ou laisser l'état rouge tel quel et le citer au rapport. Silencieux pour les autres agents, hors dépôt ou si git échoue.
+
+**Alerte disque** : au démarrage d'une session (`SessionStart`), `hooks/alerte-disque.py` avertit si `/` dépasse 85 % (même calcul que `df`) et demande à Claude de proposer un nettoyage ; jamais bloquant. Le seuil se règle avec `KIT_PERSO_SEUIL_DISQUE` (entier 0-100) dans le bloc `env` de `settings.json` ; une valeur invalide est signalée sur stderr et 85 s'applique.
 
 ## Flux avec lots
 
