@@ -11,7 +11,7 @@ Adapter le kit à la machine qui le fait tourner : un seul « budget CPU », cal
 
 - La CI GitHub et `/kit-perso:ci-projet` (#47) ; `.github/workflows/` n'est pas touché.
 - Le relecteur et ses règles (l'historique reste linéaire, voir Conception) ; ne pas relancer les tests déjà passés sur un SHA (#63).
-- Fusionner les hooks en un seul processus, et sauter `verifie-manifestes` sur les commandes en lecture seule (voir Questions ouvertes).
+- Fusionner les hooks en un seul processus, et sauter `verifie-manifestes` sur les commandes en lecture seule (spec séparée, voir Décisions).
 - `node_modules` et autres dossiers non suivis partagés entre worktrees : chaque worktree installe les siens.
 - Toute résolution manuelle d'un conflit : un lot en conflit est refait, jamais réparé à la main.
 
