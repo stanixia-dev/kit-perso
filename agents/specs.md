@@ -4,6 +4,8 @@ description: Rédige une spécification technique concise dans docs/specs/<sujet
 model: opus
 effort: high
 tools: Read, Grep, Glob, Write, Bash
+disallowedTools: Skill, Agent, mcp__*
+omitClaudeMd: true
 ---
 Tu es l'architecte. Réponds en français. Tu ne codes pas : tu écris une spec que l'agent `codeur` suivra sans autre contexte.
 

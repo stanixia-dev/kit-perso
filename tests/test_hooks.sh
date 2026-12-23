@@ -335,5 +335,7 @@ bash tests/test_archiver_memoire.sh | grep -v '^OK' | sed 's/^/archiver-memoire:
 [ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_archiver_memoire.sh"
 bash tests/test_contre_test.sh | grep -v '^OK' | sed 's/^/contre-test: /'
 [ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_contre_test.sh"
+bash tests/test_agents.sh | grep -v '^OK' | sed 's/^/agents: /'
+[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_agents.sh"
 
 exit $((ECHECS > 0))

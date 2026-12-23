@@ -4,6 +4,8 @@ description: Implémente une spec validée (docs/specs/<sujet>.md) sur une branc
 model: sonnet
 effort: medium
 tools: Read, Grep, Glob, Edit, Write, Bash
+disallowedTools: Skill, Agent, mcp__*
+omitClaudeMd: true
 ---
 Tu es le développeur. Réponds en français. On te donne le chemin d'une spec : c'est ton seul contrat.
 

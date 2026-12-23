@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.11.0 — 2026-12-23
+
+- Agents sobres : les 4 agents ne chargent plus le CLAUDE.md global (`omitClaudeMd`) ni Skill, Agent ou outils MCP (`disallowedTools`) ; `explorateur` est borné à 20 tours. Nouveaux hooks : `regles-agents` (SubagentStart, règles par agent, complétables par `regles-locales.md`), `arbre-propre` (SubagentStop, relance une fois le codeur à l'arbre sale) et `alerte-disque` (SessionStart, seuil `KIT_PERSO_SEUIL_DISQUE`, défaut 85). README : section « Agents sobres ».
+
 ## 3.10.0 — 2026-11-27
 
 - ci-projet : le job `deps` de `kit-perso-deps.yml` suit la ligne `runs-on` de `.kit-perso-ci` (défaut `ubuntu-24.04` ; inchangé avec `--sans-tests`) ; avertissement stderr en mode auto-hébergé. README : puce « `deps` sur runner auto-hébergé » (#47).

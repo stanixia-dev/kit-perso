@@ -1,6 +1,6 @@
 # kit-perso
 
-Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, rappel-clear) et les skills (livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
+Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
 
 ## Installation
 
@@ -17,7 +17,7 @@ Ou en deux temps dans une session :
 /plugin install kit-perso@kit-perso
 ```
 
-Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 4 skills, 5 hooks (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStop). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
+Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 4 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
 
 ## Mise à jour
 
@@ -38,8 +38,8 @@ puis redémarrer Claude Code. Pour développer sans installer : `claude --plugin
 ## Ajouter un élément
 
 - Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `livrer` : l'orchestrateur la lance de lui-même après une relecture OK, pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
-- Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale) ; rapport final borné en lignes.
-- Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh`.
+- Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale), `disallowedTools` (`Skill, Agent, mcp__*`), `omitClaudeMd: true` ; les règles dont il a besoin vont dans `hooks/regles-agents.md` ; rapport final borné en lignes.
+- Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh` (ou à `tests/test_agents.sh`, qu'il appelle).
 - Chaque ajout : montée MINEURE, entrée au CHANGELOG, et `claude plugin validate --strict .` vert.
 
 ## Contrôle des dépendances
@@ -228,6 +228,23 @@ Pas de `Read(**/.env.*)` : un refus l'emporte sur tout et rendrait `.env.example
 
 - Le brief de l'orchestrateur au codeur, avec ou sans lots (`Objectif`, `Branche`, `Fichiers`, `Contraintes`, `Fait quand`) peut porter une ligne `Autorisations : <ce que l'utilisateur a explicitement autorisé, avec la date>` (`aucune` sinon), reportée de la mémoire de l'orchestrateur ; elle n'autorise pas à contourner un hook ou un refus : si une action reste refusée, le codeur s'arrête et le signale au rapport.
 - Le brief de l'orchestrateur au relecteur reprend les lignes `Banc : <script> — … sur <sha>` du rapport du codeur, quand il y en a (voir « Scripts de banc »).
+
+## Agents sobres
+
+Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omitClaudeMd`), sans Skill, Agent ni outils MCP (`disallowedTools`, en plus de la liste `tools`).
+
+| Agent | model / effort | tools | maxTurns | Règles injectées |
+|---|---|---|---|---|
+| specs | opus / high | Read, Grep, Glob, Write, Bash | — | commun + specs |
+| codeur | sonnet / medium | Read, Grep, Glob, Edit, Write, Bash | — | commun + codeur |
+| relecteur | opus / high | Read, Grep, Glob, Bash | — | commun + relecteur |
+| explorateur | haiku / low | Read, Grep, Glob, Bash | 20 | commun |
+
+**Règles injectées** : faute de CLAUDE.md global, le hook `SubagentStart` (`hooks/regles-agents.py`) donne à chaque agent du kit les sections `## commun` et `## <agent>` de `hooks/regles-agents.md`, puis celles de `$CLAUDE_PLUGIN_DATA/regles-locales.md` (repli `~/.claude/plugins/data/kit-perso/`). Ce second fichier, facultatif, est créé par l'utilisateur pour les règles propres à sa machine ; son dossier est protégé contre l'agent. Les autres agents ne reçoivent rien ; toute erreur laisse l'agent démarrer sans règles (message sur stderr).
+
+**Arbre propre** : quand le codeur s'arrête avec un arbre git sale (fichiers modifiés, ou non suivis et non ignorés), `hooks/arbre-propre.py` (`SubagentStop`) le relance une seule fois, avec au plus 10 chemins : commiter le travail vert, ou laisser l'état rouge tel quel et le citer au rapport. Silencieux pour les autres agents, hors dépôt ou si git échoue.
+
+**Alerte disque** : au démarrage d'une session (`SessionStart`), `hooks/alerte-disque.py` avertit si `/` dépasse 85 % (même calcul que `df`) et demande à Claude de proposer un nettoyage ; jamais bloquant. Le seuil se règle avec `KIT_PERSO_SEUIL_DISQUE` (entier 0-100) dans le bloc `env` de `settings.json` ; une valeur invalide est signalée sur stderr et 85 s'applique.
 
 ## Flux avec lots
 
