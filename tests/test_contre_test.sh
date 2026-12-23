@@ -76,6 +76,39 @@ g -C "$D" checkout -q main
 [ -z "$(ls -A "$TMPDIR")" ] && [ -z "$(g -C "$D" status --porcelain)" ] && [ ! -e "$D/.git/worktrees" ] \
   && [ "$(g -C "$D" for-each-ref)" = "$REFS" ] && ok "propre : rien derrière, dépôt intact" || ko "propre"
 
+# liens de workspace npm : dans le clone, ils visent les paquets du clone, pas ceux de l'origine
+D="$TMP/espaces"
+mkdir -p "$D/tests" "$D/packages/kit" "$D/packages/app"; g -C "$D" init -q -b main
+echo 'node_modules/' > "$D/.gitignore"
+echo 1 > "$D/packages/kit/val"; printf '#!/bin/sh\necho 1\n' > "$D/packages/kit/cli"; chmod +x "$D/packages/kit/cli"
+echo a > "$D/packages/app/f"; echo true > "$D/tests/t.sh"
+g -C "$D" add -A; g -C "$D" commit -q -m base
+g -C "$D" checkout -q -b b1
+echo 2 > "$D/packages/kit/val"; printf '#!/bin/sh\necho 2\n' > "$D/packages/kit/cli"; echo ': b1' > "$D/tests/t.sh"
+mkdir -p "$D/packages/neuf"; echo n > "$D/packages/neuf/val"
+g -C "$D" add -A; g -C "$D" commit -q -m b1
+mkdir -p "$D/node_modules/@x" "$D/node_modules/.bin" "$D/node_modules/tiers" "$D/packages/app/node_modules"
+echo t > "$D/node_modules/tiers/marq"
+ln -s ../../packages/kit "$D/node_modules/@x/kit"
+ln -s "$D/packages/kit" "$D/node_modules/absolu"
+ln -s ../packages/neuf "$D/node_modules/neuf"
+ln -s ../@x/kit/cli "$D/node_modules/.bin/cli"
+ln -s ../../kit "$D/packages/app/node_modules/kit"
+# etat : contenu et cibles des liens des node_modules de l'origine
+etat() { (cd "$D" && find node_modules packages/app/node_modules -printf '%p %y %l\n' | LC_ALL=C sort); }
+AVANT=$(etat)
+
+# vu <libellé> <commande> : la commande réussit dans le clone (contre-test « vert », code 1)
+vu() { ct b1 --base main -- bash -c "$2"; [ "$CODE" = 1 ] && ok "$1" || ko "$1 ($CODE) : $SORTIE"; }
+vu "lien de workspace relatif (@portée) vers le clone" '[ "$(cat node_modules/@x/kit/val)" = 1 ]'
+vu "lien de workspace absolu vers le clone" '[ "$(cat node_modules/absolu/val)" = 1 ]'
+vu "lien de workspace d'un sous-paquet vers le clone" '[ "$(cat packages/app/node_modules/kit/val)" = 1 ]'
+vu "node_modules/.bin vise le paquet du clone" '[ "$(node_modules/.bin/cli)" = 1 ]'
+vu "(négatif) paquet ajouté par la branche : absent sur la base" '[ ! -e node_modules/neuf/val ]'
+vu "(non-régression) paquet tiers toujours visible" 'test -e node_modules/tiers/marq'
+vu "écriture dans node_modules du clone" 'echo z > node_modules/nouveau && echo z > node_modules/@x/nouveau && echo z > node_modules/.bin/nouveau'
+[ "$(etat)" = "$AVANT" ] && [ -z "$(g -C "$D" status --porcelain)" ] && ok "(négatif) node_modules de l'origine intacts" || ko "origine modifiée"
+
 # contrôles de texte
 t() { grep -qF -- "$2" "$RACINE/$1" && ok "$1 contient $2" || ko "$1 ne contient pas $2"; }
 for m in '— test :' '(négatif)' '(non-régression)' '(fumée)' 'Contre-test : non applicable' 'skill `run`'; do t agents/specs.md "$m"; done
