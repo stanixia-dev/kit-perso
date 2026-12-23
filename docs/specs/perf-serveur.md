@@ -57,6 +57,7 @@ Adapter le kit à la machine qui le fait tourner : un seul « budget CPU », cal
 - `scripts/budget-cpu.py` — créer — budget CPU.
 - `tests/lance-suites.sh` — créer — lanceur de suites en parallèle.
 - `tests/test_perf.sh` — créer — cas ci-dessous (style `tests/test_agents.sh` : `ok`/`ko`, `mktemp -d`, dépôts git jetables).
+- `tests/test_secrets.sh` — modifier — cas « motif jwt » mesuré en temps CPU (plafond 2,5 s), stable sous la charge parallèle.
 - `tests/test_hooks.sh` — modifier — `lance-suites.sh` pour les 8 sous-suites (dont `test_perf.sh`), cas propres en parallèle, `ok` muets, bilan.
 - `hooks/deps_communs.py`, `hooks/verifie-runtime.py` — modifier — `urllib.request` importé dans les fonctions réseau seulement.
 - `skills/lots-paralleles/SKILL.md`, `skills/lots-paralleles/plan-lots.py` — créer — procédure et plan.
@@ -87,7 +88,7 @@ Adapter le kit à la machine qui le fait tourner : un seul « budget CPU », cal
 - [ ] Spec à vague L2-L3 aux fichiers disjoints : `vague L2 L3`, `base <HEAD>`, `codeurs` et `env` attendus (`KIT_PERSO_NPROC=8`, `KIT_PERSO_RAM_GIO=6` : `codeurs 2`, `CARGO_BUILD_JOBS=3`) ; lots cochés ignorés ; arrêt à `> Coupure PR` ; lot non marqué : `sequentiel L<n>` ; tout coché : `rien` — test : `bash tests/test_perf.sh` (plan : vague, cochés, coupure, séquentiel, rien)
 - [ ] `KIT_PERSO_RAM_GIO=2` : `codeurs 1` ; `KIT_PERSO_CODEURS=1` : `codeurs 1` ; `.kit-perso-lots` avec `codeurs 1` et `env PYTEST_ADDOPTS=-n{jobs}` : appliqués ; `Cargo.toml` à la racine : `CARGO_TARGET_DIR=<racine>/target` — test : `bash tests/test_perf.sh` (plan : RAM, surcharge, config, cargo)
 - [ ] (négatif) Fichiers partagés (même chemin ou dossier parent), chemin avec `*`, dernier lot parallèle, ligne inconnue dans `.kit-perso-lots` : code 2 avec la raison — test : `bash tests/test_perf.sh` (plan : refus)
-- [ ] Deux branches parties de la même base, chacune cochant son lot dans la spec et modifiant ses propres fichiers, s'intègrent par `cherry-pick` sans conflit — test : `bash tests/test_perf.sh` (plan : intégration)
+- [ ] Deux branches parties de la même base, chacune cochant son lot dans la spec et modifiant ses propres fichiers, s'intègrent par `cherry-pick` sans conflit (non-régression : le cas ne vérifie que git) — test : `bash tests/test_perf.sh` (plan : intégration)
 - [ ] `agents/codeur.md` cite `Base :`, `Env :` et `Lots :` ; `agents/specs.md` cite `(parallèle)` ; `SKILL.md` cite `isolation: "worktree"`, `cherry-pick --abort`, `git worktree remove` ; README a la section `## Budget CPU et lots parallèles` et `KIT_PERSO_BUDGET_CPU` ; version 3.15.0 — test : `bash tests/test_perf.sh` (doc : agents, skill, README) et `bash tests/test_agents.sh` (doc : version)
 - [ ] Le plugin reste valide — test : `claude plugin validate --strict .`
 - [ ] Sur un dépôt jetable à 3 lots (deux parallèles, un final), `/kit-perso:lots-paralleles` lance 2 codeurs en worktrees, intègre les deux lots, nettoie worktrees et branches (`git worktree list`, `git branch`), et un lot en échec forcé reste avec son worktree cité au rapport — test : manuel (session `claude --plugin-dir <dépôt>`)
