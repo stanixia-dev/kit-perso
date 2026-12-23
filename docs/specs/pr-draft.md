@@ -65,17 +65,17 @@ La PR d'une branche `claude/<sujet>` est ouverte en draft dès son premier commi
 
 ## Critères d'acceptation
 
-- [ ] Les deux workflows générés se déclenchent sur `ready_for_review` — test : `bash tests/test_ci_projet.sh`, cas `draft : types ready_for_review`
-- [ ] Chaque job généré (deps, filtre, rust/node/python, resume) saute les PR draft, avec ou sans filtre et avec `--sans-tests` — test : `bash tests/test_ci_projet.sh`, cas `draft : chaque job saute les drafts`
-- [ ] (négatif) `resume` ne tourne pas sur un draft même si `!cancelled()` est vrai (condition combinée) — test : `bash tests/test_ci_projet.sh`, cas `draft : resume garde !cancelled()`
-- [ ] (non-régression) Un événement par workflow, aucun `github.event_name`, propriétés de sécurité inchangées — test : `bash tests/test_ci_projet.sh`, cas `un événement par workflow, sans if` et `propriétés de sécurité de kit-perso-*.yml`
-- [ ] (négatif) `rappel-clear` reste muet après `gh pr create --draft`, `-d`, `--help` et `gh pr ready --undo` — test : `bash tests/test_hooks.sh`, cas `rappel-clear muet sur draft/help/undo`
-- [ ] `rappel-clear` rappelle `/clear` après `gh pr ready <n>` — test : `bash tests/test_hooks.sh`, cas `rappel-clear après gh pr ready`
-- [ ] (non-régression) `rappel-clear` rappelle `/clear` après `gh pr create --fill` — test : `bash tests/test_hooks.sh`, cas `rappel-clear après gh pr create`
-- [ ] (non-régression) `garde-git` bloque toujours `gh pr merge`, `gh pr close` et le push sur `main`, et laisse passer les commandes de l'étape 2 — test : `bash tests/test_hooks.sh`
-- [ ] `draft` existe, ouvre en `--draft` et ne contient pas `gh pr ready` ; (négatif) elle refuse une PR déjà prête et ne réessaie pas sans `--draft` — test : `bash tests/test_ci_projet.sh`, cas `draft : draft et refus`
-- [ ] `livrer` passe la PR en prête et filtre la boucle sur `createdAt` et `skipped` ; la détection de la CI reste avant le push — test : `bash tests/test_ci_projet.sh`, cas `livrer : gh pr ready et boucle filtrée`, `livrer : détection avant le push`
-- [ ] (non-régression) La version de `plugin.json` est celle de la première entrée du CHANGELOG, en 3.13.0 — test : `bash tests/test_agents.sh`
+- [x] Les deux workflows générés se déclenchent sur `ready_for_review` — test : `bash tests/test_ci_projet.sh`, cas `draft : types ready_for_review`
+- [x] Chaque job généré (deps, filtre, rust/node/python, resume) saute les PR draft, avec ou sans filtre et avec `--sans-tests` — test : `bash tests/test_ci_projet.sh`, cas `draft : chaque job saute les drafts`
+- [x] (négatif) `resume` ne tourne pas sur un draft même si `!cancelled()` est vrai (condition combinée) — test : `bash tests/test_ci_projet.sh`, cas `draft : resume garde !cancelled()`
+- [x] (non-régression) Un événement par workflow, aucun `github.event_name`, propriétés de sécurité inchangées — test : `bash tests/test_ci_projet.sh`, cas `un événement par workflow, sans if` et `propriétés de sécurité de kit-perso-*.yml`
+- [x] (négatif) `rappel-clear` reste muet après `gh pr create --draft`, `-d`, `--help` et `gh pr ready --undo` — test : `bash tests/test_hooks.sh`, cas `rappel-clear muet sur draft/help/undo`
+- [x] `rappel-clear` rappelle `/clear` après `gh pr ready <n>` — test : `bash tests/test_hooks.sh`, cas `rappel-clear après gh pr ready`
+- [x] (non-régression) `rappel-clear` rappelle `/clear` après `gh pr create --fill` — test : `bash tests/test_hooks.sh`, cas `rappel-clear après gh pr create`
+- [x] (non-régression) `garde-git` bloque toujours `gh pr merge`, `gh pr close` et le push sur `main`, et laisse passer les commandes de l'étape 2 — test : `bash tests/test_hooks.sh`
+- [x] `draft` existe, ouvre en `--draft` et ne contient pas `gh pr ready` ; (négatif) elle refuse une PR déjà prête et ne réessaie pas sans `--draft` — test : `bash tests/test_ci_projet.sh`, cas `draft : draft et refus`
+- [x] `livrer` passe la PR en prête et filtre la boucle sur `createdAt` et `skipped` ; la détection de la CI reste avant le push — test : `bash tests/test_ci_projet.sh`, cas `livrer : gh pr ready et boucle filtrée`, `livrer : détection avant le push`
+- [x] (non-régression) La version de `plugin.json` est celle de la première entrée du CHANGELOG, en 3.13.0 — test : `bash tests/test_agents.sh`
 - [ ] Sur un dépôt réel avec la CI régénérée, un push sur une PR draft ne lance aucun job ; `gh pr ready` lance `deps` et les tests — test : manuel (onglet Actions, jobs « skipped » puis lancés)
 - [ ] `gh pr create --draft` et `gh pr ready` fonctionnent avec le jeton de l'utilisateur — test : manuel (première livraison par le nouveau flux)
 
@@ -112,6 +112,6 @@ Section « Fin de livraison », remplacer « Après `gh pr create` » par « Apr
 - [x] L3 — skills draft et livrer, agents, README (étape 3)
   Fichiers : `skills/draft/SKILL.md`, `skills/livrer/SKILL.md`, `skills/ci-projet/SKILL.md`, `agents/codeur.md`, `agents/relecteur.md`, `README.md`, `tests/test_ci_projet.sh`
   Fait quand : cas `draft : *` et `livrer : *` verts — `bash tests/test_ci_projet.sh`
-- [ ] L4 — version 3.13.0 et CHANGELOG (étape 4)
+- [x] L4 — version 3.13.0 et CHANGELOG (étape 4)
   Fichiers : `.claude-plugin/plugin.json`, `CHANGELOG.md`
   Fait quand : version et CHANGELOG concordent, toutes suites vertes — `bash tests/test_hooks.sh`

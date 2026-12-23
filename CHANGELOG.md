@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.13.0 — 2026-12-23
+
+- Flux « PR en draft » : nouvelle skill `/kit-perso:draft` (pousse après chaque commit et ouvre la PR en draft, sans CI ni relecture) ; `livrer` passe la PR en prête (`gh pr ready`) après relecture OK et ne suit que les runs créés depuis, hors `skipped`. ci-projet : les workflows se déclenchent sur `ready_for_review` et tous leurs jobs sautent les PR draft. `rappel-clear` : muet sur `gh pr create --draft`, `gh pr ready --undo` et l'aide, actif après `gh pr ready`.
+- Projets existants : relancer /kit-perso:ci-projet et recopier les workflows, sinon chaque push d'un draft lance la CI.
+
 ## 3.12.0 — 2026-12-23
 
 - regles-agents : nouvelle règle commune aux 4 agents, ne rien affirmer sans l'avoir vérifié (existence d'un fichier, symbole, commande ou version contrôlée avant de le citer, sauf ce qui est proposé à la création), sources citées au rapport, non vérifié marqué comme tel.
