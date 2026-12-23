@@ -118,7 +118,7 @@ claude plugin validate --strict .
 - [x] L3 — Import paresseux de urllib dans les hooks (étape 3)
   Fichiers : `hooks/deps_communs.py`, `hooks/verifie-runtime.py`, `tests/test_perf.sh`
   Fait quand : cas « import : … » verts, suite complète verte — `bash tests/test_perf.sh && bash tests/test_hooks.sh`
-- [ ] L4 — Plan des lots et skill lots-paralleles (étape 4)
+- [x] L4 — Plan des lots et skill lots-paralleles (étape 4)
   Fichiers : `skills/lots-paralleles/SKILL.md`, `skills/lots-paralleles/plan-lots.py`, `tests/test_perf.sh`
   Fait quand : cas « plan : … » verts, plugin valide — `bash tests/test_hooks.sh && claude plugin validate --strict .`
 - [ ] L5 — Agents, README, CHANGELOG, version 3.15.0 (étape 5)

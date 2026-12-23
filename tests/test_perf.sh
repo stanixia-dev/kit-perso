@@ -119,4 +119,97 @@ assert deps.recupere("x", f"file://{tmp}/reponse.json") == {"a": 1}
 assert runtime.lire_index(1, 4) == {20: (20, 1, 2)}
 FIN
 
+# plan
+PLAN="$RACINE/skills/lots-paralleles/plan-lots.py"
+lot() { # $1 = case (« » ou x), $2 = numéro, $3 = « // » si parallèle, $4 = ligne Fichiers
+  printf -- '- [%s] L%s — objet%s\n  Fichiers : %s\n  Fait quand : ok — `true`\n' "$1" "$2" "${3:+ (parallèle)}" "$4"
+}
+spec() { # $1 = dépôt, stdin = contenu de la section Lots ; commite docs/specs/s.md
+  mkdir -p "$1/docs/specs"
+  { printf '# S\n\nStatut : en cours\n\n## Lots\n\n'; cat; } > "$1/docs/specs/s.md"
+  git -C "$1" add docs && git -C "$1" -c user.name=t -c user.email=t@t commit -qm spec --allow-empty
+}
+plan() { # $1 = dépôt, puis variables ; stdout, stderr dans $TMP/err
+  local d=$1; shift
+  (cd "$d" && env KIT_PERSO_NPROC=8 KIT_PERSO_RAM_GIO=6 "$@" python3 "$PLAN" docs/specs/s.md 2>"$TMP/err")
+}
+attendu() { # $1 = dépôt, $2 = lots, $3 = codeurs, $4 = jobs
+  printf 'vague %s\nbase %s\ncodeurs %s\nenv KIT_PERSO_BUDGET_CPU=%s\nenv CARGO_BUILD_JOBS=%s\nenv RUST_TEST_THREADS=%s\nenv MAKEFLAGS=-j%s' \
+    "$2" "$(git -C "$1" rev-parse HEAD)" "$3" "$4" "$4" "$4" "$4"
+}
+D=$(depot plan); D=$(cd "$D" && pwd -P)
+{ lot x 1 '' '`a`'; lot ' ' 2 // '`src/b`, `docs/specs/s.md`'; lot ' ' 3 // '`src/bb` (nouveau), la spec, `docs/specs/s.md`'; lot ' ' 4 '' '`README.md`'; } | spec "$D"
+[ "$(plan "$D")" = "$(attendu "$D" 'L2 L3' 2 3)" ] && ok "plan : vague" || ko "plan : vague"
+[ "$(plan "$D" KIT_PERSO_RAM_GIO=2)" = "$(attendu "$D" 'L2 L3' 1 7)" ] && ok "plan : RAM" || ko "plan : RAM"
+[ "$(plan "$D" KIT_PERSO_CODEURS=1)" = "$(attendu "$D" 'L2 L3' 1 7)" ] && ok "plan : surcharge" || ko "plan : surcharge"
+{ lot x 1 // '`a`'; lot ' ' 2 // '`b`'; lot x 3 // '`c`'; lot ' ' 4 // '`d`'; lot ' ' 5 // '`e`'; lot ' ' 6 '' '`f`'; } | spec "$D"
+[ "$(plan "$D" KIT_PERSO_RAM_GIO=16)" = "$(attendu "$D" 'L2 L4 L5' 3 2)" ] && ok "plan : cochés" || ko "plan : cochés"
+{ lot ' ' 1 // '`a`'; lot ' ' 2 // '`b`'; printf '\n> Coupure PR\n\n'; lot ' ' 3 // '`c`'; lot ' ' 4 '' '`d`'; } | spec "$D"
+[ "$(plan "$D")" = "$(attendu "$D" 'L1 L2' 2 3)" ] && ok "plan : coupure" || ko "plan : coupure"
+{ lot x 1 '' '`a`'; lot ' ' 2 '' '`b`'; lot ' ' 3 // '`c`'; lot ' ' 4 '' '`d`'; } | spec "$D"
+[ "$(plan "$D")" = "sequentiel L2" ] && ok "plan : séquentiel" || ko "plan : séquentiel"
+{ lot ' ' 1 // '`a`'; printf '\n> Coupure PR\n\n'; lot ' ' 2 // '`b`'; lot ' ' 3 '' '`c`'; } | spec "$D"
+[ "$(plan "$D")" = "sequentiel L1" ] && ok "plan : séquentiel vague d'un lot" || ko "plan : séquentiel vague d'un lot"
+{ lot x 1 '' '`a`'; lot x 2 '' '`b`'; } | spec "$D"
+[ "$(plan "$D")" = "rien" ] && ok "plan : rien" || ko "plan : rien"
+
+# plan : config et cargo, depuis un worktree lié (la config est celle du checkout courant, target celui du principal)
+{ lot ' ' 1 // '`a`'; lot ' ' 2 // '`b`'; lot ' ' 3 '' '`c`'; } | spec "$D"
+W="$TMP/wt"; git -C "$D" worktree add -q --detach "$W"
+printf '# réglages\n\ncodeurs 1\nenv PYTEST_ADDOPTS=-n{jobs}\nenv MAKEFLAGS=-s -j{jobs}\nenv CACHE={racine}/c\n' > "$W/.kit-perso-lots"
+[ "$(plan "$W")" = "vague L1 L2
+base $(git -C "$W" rev-parse HEAD)
+codeurs 1
+env KIT_PERSO_BUDGET_CPU=7
+env CARGO_BUILD_JOBS=7
+env RUST_TEST_THREADS=7
+env MAKEFLAGS='-s -j7'
+env PYTEST_ADDOPTS=-n7
+env CACHE=$D/c" ] && ok "plan : config" || ko "plan : config"
+touch "$D/Cargo.toml"; rm "$W/.kit-perso-lots"
+[ "$(plan "$W")" = "$(attendu "$W" 'L1 L2' 2 3)
+env CARGO_TARGET_DIR=$D/target" ] && ok "plan : cargo" || ko "plan : cargo"
+rm "$D/Cargo.toml"
+
+# plan : refus
+refus() { # $1 = libellé, $2 = motif attendu sur stderr, puis variables
+  local nom=$1 motif=$2 sortie rc; shift 2
+  sortie=$(plan "$D" "$@"); rc=$?
+  [ -f "$PLAN" ] && [ "$rc" = 2 ] && [ -z "$sortie" ] && grep -qF -- "$motif" "$TMP/err" && ok "plan : refus $nom" || ko "plan : refus $nom"
+}
+paire() { { lot ' ' 1 // "$1"; lot ' ' 2 // "$2"; lot ' ' 3 '' '`z`'; } | spec "$D"; }
+paire '`src/a.rs`' '`x`, `./src/a.rs`'; refus "même chemin" 'src/a.rs'
+paire '`src/`' '`src/a.rs`'; refus "dossier parent" 'src/a.rs'
+paire 'src/a.rs' '`b`'; refus "sans backticks" 'backticks'
+paire '`a`, src/c.rs' '`b`'; refus "sans backticks partiel" 'backticks'
+paire '`src/*.rs`' '`b`'; refus "étoile" 'src/*.rs'
+{ lot ' ' 1 // '`a`'; lot ' ' 2 // '`b`'; } | spec "$D"; refus "dernier lot parallèle" 'dernier lot'
+paire '`a`' '`b`'
+printf 'codeurs 2\nparallele oui\n' > "$D/.kit-perso-lots"; refus "ligne inconnue" 'parallele oui'
+printf 'codeurs 17\n' > "$D/.kit-perso-lots"; refus "codeurs hors bornes" 'codeurs 17'
+printf 'codeurs 2\ncodeurs 2\n' > "$D/.kit-perso-lots"; refus "codeurs répété" 'codeurs 2'
+printf 'env a=1\n' > "$D/.kit-perso-lots"; refus "nom de variable" 'env a=1'
+rm "$D/.kit-perso-lots"
+refus "KIT_PERSO_CODEURS" 'KIT_PERSO_CODEURS' KIT_PERSO_CODEURS=zero
+
+# plan : intégration de deux branches de lot par cherry-pick
+I=$(depot integration)
+{ lot ' ' 1 // '`a`'; lot ' ' 2 // '`b`'; lot ' ' 3 '' '`c`'; } | spec "$I"
+g() { git -C "$I" -c user.name=t -c user.email=t@t "$@"; }
+g checkout -qb claude/s; base=$(g rev-parse HEAD)
+for n in 1 2; do
+  g checkout -qb "claude/s-L$n" "$base"
+  sed -i "s/^- \[ \] L$n /- [x] L$n /" "$I/docs/specs/s.md"; echo "$n" > "$I/fichier$n"
+  g add -A; g commit -qm "lot (L$n)"
+done
+g checkout -q claude/s
+g cherry-pick "$base..claude/s-L1" >/dev/null 2>&1 && g cherry-pick "$base..claude/s-L2" >/dev/null 2>&1 \
+  && [ "$(grep -c '^- \[x\] L[12] ' "$I/docs/specs/s.md")" = 2 ] && [ -f "$I/fichier1" ] && [ -f "$I/fichier2" ] \
+  && ok "plan : intégration" || ko "plan : intégration"
+
+# doc
+SKILL="$RACINE/skills/lots-paralleles/SKILL.md"
+grep -q 'isolation: "worktree"' "$SKILL" 2>/dev/null && grep -q 'cherry-pick --abort' "$SKILL" && grep -q 'git worktree remove' "$SKILL" \
+  && ! grep -q '^disable-model-invocation' "$SKILL" && ok "doc : skill" || ko "doc : skill"
+
 exit $((ECHECS > 0))
