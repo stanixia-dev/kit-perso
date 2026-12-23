@@ -76,7 +76,8 @@ Chaque agent du kit ne charge que ce dont il a besoin : modèle et effort inchan
 
 ## Critères d'acceptation
 
-- [x] Les 4 agents ont `omitClaudeMd: true` et `disallowedTools` avec `Skill`, `Agent`, `mcp__*` ; `explorateur` a `maxTurns: 20` ; aucun n'a `mcpServers`, `hooks` ni `permissionMode` — test : `bash tests/test_agents.sh` (frontmatter : …)
+- [x] Les 4 agents ont `omitClaudeMd: true` et `disallowedTools` avec `Skill`, `Agent`, `mcp__*` ; `explorateur` a `maxTurns: 20` — test : `bash tests/test_agents.sh` (frontmatter : …)
+- [x] (non-régression) Aucun agent n'a `mcpServers`, `hooks` ni `permissionMode`, et seul `explorateur` a `maxTurns` — test : `bash tests/test_agents.sh` (frontmatter : champs ignorés absents, maxTurns)
 - [x] (non-régression) `model`, `effort` et `tools` des 4 agents inchangés — test : `bash tests/test_agents.sh` (frontmatter : modèle inchangé …)
 - [x] Le plugin reste valide — test : `claude plugin validate --strict .`
 - [x] `kit-perso:codeur` et `codeur` reçoivent `hookEventName` `SubagentStart` et un `additionalContext` avec une règle `commun` et la règle d'attribution ; `kit-perso:explorateur` reçoit `commun` sans règle `codeur` — test : `bash tests/test_agents.sh` (regles : codeur, codeur sans préfixe, explorateur)
