@@ -39,7 +39,7 @@ puis redémarrer Claude Code. Pour développer sans installer : `claude --plugin
 
 - Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `livrer` : l'orchestrateur la lance de lui-même après une relecture OK, pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
 - Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale), `disallowedTools` (`Skill, Agent, mcp__*`), `omitClaudeMd: true` ; les règles dont il a besoin vont dans `hooks/regles-agents.md` ; rapport final borné en lignes.
-- Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh`.
+- Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh` (ou à `tests/test_agents.sh`, qu'il appelle).
 - Chaque ajout : montée MINEURE, entrée au CHANGELOG, et `claude plugin validate --strict .` vert.
 
 ## Contrôle des dépendances
@@ -239,6 +239,8 @@ Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omit
 | codeur | sonnet / medium | Read, Grep, Glob, Edit, Write, Bash | — | commun + codeur |
 | relecteur | opus / high | Read, Grep, Glob, Bash | — | commun + relecteur |
 | explorateur | haiku / low | Read, Grep, Glob, Bash | 20 | commun |
+
+**Règles injectées** : faute de CLAUDE.md global, le hook `SubagentStart` (`hooks/regles-agents.py`) donne à chaque agent du kit les sections `## commun` et `## <agent>` de `hooks/regles-agents.md`, puis celles de `$CLAUDE_PLUGIN_DATA/regles-locales.md` (repli `~/.claude/plugins/data/kit-perso/`). Ce second fichier, facultatif, est créé par l'utilisateur pour les règles propres à sa machine ; son dossier est protégé contre l'agent. Les autres agents ne reçoivent rien ; toute erreur laisse l'agent démarrer sans règles (message sur stderr).
 
 ## Flux avec lots
 

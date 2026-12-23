@@ -113,7 +113,7 @@ claude plugin validate --strict .
 - [x] L1 — Frontmatter des agents, tests frontmatter, table README (étapes 1-3)
   Fichiers : `agents/specs.md`, `agents/codeur.md`, `agents/relecteur.md`, `agents/explorateur.md`, `tests/test_agents.sh`, `tests/test_hooks.sh`, `README.md`
   Fait quand : cas « frontmatter : … » verts, plugin valide — `bash tests/test_agents.sh && claude plugin validate --strict .`
-- [ ] L2 — Règles injectées au SubagentStart (étapes 4-5)
+- [x] L2 — Règles injectées au SubagentStart (étapes 4-5)
   Fichiers : `hooks/regles-agents.py`, `hooks/regles-agents.md`, `hooks/hooks.json`, `tests/test_agents.sh`, `README.md`
   Fait quand : cas « regles : … » verts, suite complète verte — `bash tests/test_agents.sh && bash tests/test_hooks.sh`
 - [ ] L3 — Arbre propre au SubagentStop du codeur (étape 6)
