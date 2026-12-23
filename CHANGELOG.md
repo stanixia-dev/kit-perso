@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.17.0 — 2026-12-23
+
+- `garde-secret` : un script de banc déclaré peut aussi être lancé par `cd <worktree> && <script>` dans un autre worktree du même dépôt, si le script et ses dépendances de ce worktree ont les empreintes déclarées dans le `.garde-secret-exceptions` de la racine de la session ; les cibles de filtre sont celles du worktree (#59).
+
 ## 3.16.1 — 2026-12-23
 
 - Corrige le faux positif « sed s///e » de `garde-deps` : les délimiteurs échappés et les commandes enchaînées sont pris en compte, et le drapeau `e` est aussi détecté après une adresse ou une espace (#60).
