@@ -839,9 +839,19 @@ def aide_empreintes(racine):
             f"python3 {os.path.abspath(__file__)} --empreintes --depot {racine}")
 
 def racines_worktrees(racine):
-    """Racines des worktrees du dépôt de `racine` ; vide si git échoue."""
-    sortie = git(racine, "worktree", "list", "--porcelain") or ""
-    return {l.removeprefix("worktree ") for l in sortie.split("\n") if l.startswith("worktree ")}
+    """Racines des worktrees listées pour le dépôt de `racine` (non vérifiées : voir meme_depot) ; vide si git échoue."""
+    sortie = git(racine, "worktree", "list", "--porcelain", "-z") or ""
+    return {c.removeprefix("worktree ") for c in sortie.split("\0") if c.startswith("worktree ")}
+
+def meme_depot(cible, racine):
+    """Vrai si git, lancé depuis `cible`, la voit comme la racine d'un worktree du dépôt de `racine`. La liste de
+    `git worktree list` vient de fichiers de `.git` que l'agent peut réécrire : elle ne suffit pas."""
+    def chemin(dossier, *args):
+        sortie = git(dossier, "rev-parse", "--path-format=absolute", *args)
+        return os.path.realpath(sortie.removesuffix("\n")) if sortie else None
+    commun = chemin(racine, "--git-common-dir")
+    return (commun is not None and chemin(cible, "--git-common-dir") == commun
+            and chemin(cible, "--show-toplevel") == os.path.realpath(cible))
 
 def controle_banc(cmd, cwd):
     """Vrai si la commande est l'invocation exacte d'un script de banc déclaré et intact ; refuse (exit 2) une commande
@@ -861,7 +871,8 @@ def controle_banc(cmd, cwd):
         vers = os.path.join(base0, os.path.expanduser(m.group(1)))
         cible = os.path.realpath(vers)
         # le `cd` du shell résout `..` textuellement : la cible doit être la même des deux façons
-        if os.path.realpath(os.path.normpath(vers)) == cible and (cible == r or cible in racines_worktrees(r)):
+        if os.path.realpath(os.path.normpath(vers)) == cible and (
+                cible == r or (cible in racines_worktrees(r) and meme_depot(cible, r))):
             avec_cd, rb, s = True, cible, m.group(2)
     filtre, arg = None, None
     m = None if nl else re.fullmatch(
@@ -1035,12 +1046,18 @@ def valeurs_connues(cwd):
         valeurs_env(os.path.join(cwd, nom), ajoute)
     racine, _, masques, _, _ = directives_du_depot(cwd)
     if racine:
-        # un banc peut tourner dans un autre worktree : mêmes masques (ceux de `racine`), appliqués à chacun
-        worktrees = racines_worktrees(racine)
-        for w in worktrees:
-            for nom in (".env", ".env.local"):
-                valeurs_env(os.path.join(w, nom), ajoute)
-        for w in worktrees | {racine}:
+        racines = {racine}
+        dot = os.path.join(racine, ".git")
+        liste = os.path.join(dot, "worktrees")
+        # `.git` dossier sans worktree lié : git n'est pas lancé (`.git` fichier : la racine est elle-même un worktree)
+        if not os.path.isdir(dot) or (os.path.isdir(liste) and os.listdir(liste)):
+            # un banc peut tourner dans un autre worktree : mêmes masques (ceux de `racine`), appliqués à chacun
+            worktrees = {w for w in racines_worktrees(racine) if meme_depot(w, racine)}
+            for w in worktrees:
+                for nom in (".env", ".env.local"):
+                    valeurs_env(os.path.join(w, nom), ajoute)
+            racines |= worktrees
+        for w in racines:
             for g in masques:
                 for rel in glob.glob(g, root_dir=w):
                     f = os.path.join(w, rel)

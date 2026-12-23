@@ -2,7 +2,7 @@
 
 ## 3.17.0 — 2026-12-23
 
-- `garde-secret` : un script de banc déclaré peut aussi être lancé par `cd <worktree> && <script>` dans un autre worktree du même dépôt, si le script et ses dépendances de ce worktree ont les empreintes déclarées dans le `.garde-secret-exceptions` de la racine de la session ; les cibles de filtre sont celles du worktree (#59).
+- `garde-secret` : un script de banc déclaré peut aussi être lancé par `cd <worktree> && <script>` dans un autre worktree du même dépôt, si le script et ses dépendances de ce worktree ont les empreintes déclarées dans le `.garde-secret-exceptions` de la racine de la session ; les cibles de filtre sont celles du worktree ; la liste de `git worktree list` n'est pas crue sur parole, chaque worktree est vérifié par `git rev-parse` (#59).
 - `garde-secret` : les valeurs des fichiers `masque` et `.env` de chaque worktree du dépôt sont aussi masquées dans les sorties (#59).
 - `garde-secret` : `cd <racine> && <script>` est refusé quand un `..` après un lien symbolique mènerait le shell dans un autre dossier que celui contrôlé (#59).
 

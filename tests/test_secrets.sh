@@ -722,6 +722,19 @@ sans_secret "banc worktree : masquage" "$WV"
 po PostToolUse Bash "$d" stdout "jeton $WE fin"
 grep -q 'masqué:valeur-connue' <<<"$SORTIE" && ok "banc worktree : .env du worktree" || ko "banc worktree : .env du worktree"
 sans_secret "banc worktree : masquage .env" "$WE"
+# `git worktree list` falsifié : un dépôt étranger listé n'est ni une cible de banc ni une source de masques
+falsifie() { # $1 = libellé, $2 = racine de session, $3 = dépôt étranger, $4 = valeur de son .env
+  git -C "$2" worktree list --porcelain | grep -qxF "worktree $3" || ko "banc worktree : $1, falsification sans effet"
+  hk Bash "$2" command "cd $3 && scripts/banc.sh"; bloque "banc worktree : $1"
+  po PostToolUse Bash "$2" stdout "jeton $4 fin"
+  [ -z "$SORTIE" ] && ok "banc worktree : $1, masques ignorés" || ko "banc worktree : $1, masques ignorés"
+}
+FV="valeur-tiers""-${A36:0:10}"
+e=$(banc_wt wt6); printf 'Z_TOKEN=%s\n' "$FV" > "$e/.env"
+d=$(banc_wt wt7); echo "$e/.git" > "$d/.git/worktrees/wt7-wt/gitdir"
+falsifie "gitdir réécrit" "$d" "$e" "$FV"
+d=$(banc_wt wt8); git -C "$d" worktree add -q -b claude/saut "$TMP/saut"$'\n'"worktree $e" >/dev/null
+falsifie "saut de ligne dans un chemin de worktree" "$d" "$e" "$FV"
 # ---------- scripts de banc : mention textuelle tolérée ----------
 d=$(banc_filtre bm1); rm -r "$d/.banc"  # le scan de git commit refuserait le fichier d'identifiants non suivi
 for c in "gh issue create --title t --body 'lance scripts/banc.sh connexion'" 'gh pr edit 3 --body "voir banc.sh"' \
