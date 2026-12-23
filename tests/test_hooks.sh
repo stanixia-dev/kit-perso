@@ -355,5 +355,7 @@ bash tests/test_contre_test.sh | grep -v '^OK' | sed 's/^/contre-test: /'
 [ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_contre_test.sh"
 bash tests/test_agents.sh | grep -v '^OK' | sed 's/^/agents: /'
 [ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_agents.sh"
+bash tests/test_perf.sh | grep -v '^OK' | sed 's/^/perf: /'
+[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_perf.sh"
 
 exit $((ECHECS > 0))

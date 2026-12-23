@@ -109,7 +109,7 @@ claude plugin validate --strict .
 
 ## Lots
 
-- [ ] L1 — Budget CPU (étape 1)
+- [x] L1 — Budget CPU (étape 1)
   Fichiers : `scripts/budget-cpu.py`, `tests/test_perf.sh`, `tests/test_hooks.sh`
   Fait quand : cas « budget : … » verts, suite complète verte — `bash tests/test_perf.sh && bash tests/test_hooks.sh`
 - [ ] L2 — Sous-suites de test_hooks.sh en parallèle, #69 (étape 2)
