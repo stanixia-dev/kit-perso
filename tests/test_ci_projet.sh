@@ -139,6 +139,17 @@ grep -q 'CI :' "$S" && ok "specs : ligne CI :" || ko "specs : ligne CI :"
 grep -q 'pas de CI configurée' "$L" && grep -q 'CI configurée mais pas déclenchée' "$L" && ok "livrer : deux messages de suivi" || ko "livrer : messages de suivi"
 [ "$(grep -n 'Contrôle de la CI' "$L" | cut -d: -f1)" -lt "$(grep -n 'git push -u' "$L" | cut -d: -f1)" ] && ok "livrer : détection avant le push" || ko "livrer : ordre"
 
+# skills draft et livrer : PR draft tant que non relue, prête ensuite
+Dr="$RACINE/skills/draft/SKILL.md"
+[ -f "$Dr" ] && grep -q '^name: draft$' "$Dr" && ! grep -q '^disable-model-invocation' "$Dr" \
+  && grep -qF '`gh pr create --draft`' "$Dr" && ! grep -qF 'gh pr ready' "$Dr" && grep -qF 'gh pr view --json number,isDraft,state' "$Dr" \
+  && grep -q 'PR déjà prête' "$Dr" && grep -q 'nouvelle branche nécessaire' "$Dr" && grep -qF 'ne réessaie pas sans `--draft`' "$Dr" \
+  && grep -qF 'git grep -q ready_for_review origin/main' "$Dr" && ok "draft : draft et refus" || ko "draft : draft et refus"
+FILTRE='select(.createdAt >= "<T0>" and .conclusion != "skipped")'
+grep -qF 'gh pr ready <n>' "$L" && grep -qF 'gh pr edit <n> --body-file' "$L" && grep -qF 'T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)' "$L" \
+  && [ "$(grep -oF "$FILTRE" "$L" | wc -l)" -ge 3 ] && ! grep -F 'gh run list --branch' "$L" | grep -vqF "$FILTRE" \
+  && ok "livrer : gh pr ready et boucle filtrée" || ko "livrer : gh pr ready et boucle filtrée"
+
 # concurrency : dans tests seulement (le dossier $O a été vidé du fichier tests plus haut : régénération)
 python3 "$G" --depot "$TMP/tout" --ref $SHA --sortie "$O" >/dev/null 2>&1
 grep -q '^concurrency:' "$T" && grep -qF 'group: kit-perso-tests-${{ github.ref }}' "$T" && grep -q 'cancel-in-progress: true' "$T" && ! grep -q 'concurrency' "$D" \
@@ -221,7 +232,7 @@ python3 "$G" --depot "$TMP/cfg" --ref $SHA --sans-tests --sortie "$TMP/os" >/dev
 nomsjobs() { sed -n '/^jobs:/,$p' "$1" | grep -E '^  [a-z]+:$' | tr -d ' :' | tr '\n' ' '; }
 python3 "$G" --depot "$TMP/tout" --ref $SHA --sortie "$TMP/s0" >/dev/null 2>&1
 S0="$TMP/s0/kit-perso-tests.yml"
-[ "$(nomsjobs "$S0")" = "rust node python resume " ] && ! grep -qE '^    (needs|if):' <(sed '/^  resume:/,$d' "$S0") && grep -q '^    if: ${{ !cancelled() }}$' "$S0" \
+[ "$(nomsjobs "$S0")" = "rust node python resume " ] && ! grep -qE '^    needs:|needs\.filtre' <(sed '/^  resume:/,$d' "$S0") && grep -q '^    if: ${{ !cancelled() && !github.event.pull_request.draft }}$' "$S0" \
   && grep -q '^    needs: \[rust, node, python\]$' "$S0" && ! grep -q '^  filtre:' "$S0" && ok "sans config : aucun filtre, resume présent" || ko "sans config : aucun filtre, resume présent"
 mkdepot "$TMP/rs" Cargo.toml; mkdepot "$TMP/ws" package.json
 python3 "$G" --depot "$TMP/rs" --ref $SHA --sortie "$TMP/s1" >/dev/null 2>&1; python3 "$G" --depot "$TMP/ws" --ref $SHA --sortie "$TMP/s2" >/dev/null 2>&1
@@ -232,8 +243,8 @@ python3 "$G" --depot "$TMP/cfg" --ref $SHA --sortie "$TMP/s3" >/dev/null 2>"$TMP
 S3="$TMP/s3/kit-perso-tests.yml"
 [ "$(nomsjobs "$S3")" = "filtre rust node resume " ] \
   && grep -qF "          FILTRES: '{\"rust\": [\"crates/**\", \"Cargo.toml\"], \"node\": [\"ui/**\", \"package.json\"]}'" "$S3" \
-  && [ "$(grep -c '^    needs: filtre$' "$S3")" = 2 ] && grep -qF "    if: \${{ needs.filtre.outputs.rust == 'true' }}" "$S3" && grep -qF "    if: \${{ needs.filtre.outputs.node == 'true' }}" "$S3" \
-  && grep -q '^    needs: \[filtre, rust, node\]$' "$S3" && grep -q '^    if: ${{ !cancelled() }}$' "$S3" && grep -q 'fetch-depth: 2' "$S3" \
+  && [ "$(grep -c '^    needs: filtre$' "$S3")" = 2 ] && grep -qF "    if: \${{ !github.event.pull_request.draft && needs.filtre.outputs.rust == 'true' }}" "$S3" && grep -qF "    if: \${{ !github.event.pull_request.draft && needs.filtre.outputs.node == 'true' }}" "$S3" \
+  && grep -q '^    needs: \[filtre, rust, node\]$' "$S3" && grep -q '^    if: ${{ !cancelled() && !github.event.pull_request.draft }}$' "$S3" && grep -q 'fetch-depth: 2' "$S3" \
   && grep -q 'filtre-chemins.py' "$S3" && grep -q 'filtres : rust (crates/\*\* Cargo.toml), node (ui/\*\* package.json)' "$TMP/errs3" \
   && ok "structure mixte filtrée" || ko "structure mixte filtrée"
 sed -n '/^  resume:/,$p' "$S3" > "$TMP/resume.yml"
@@ -243,6 +254,21 @@ python3 "$G" --depot "$TMP/cfg" --ref $SHA --sortie "$TMP/s4" >/dev/null 2>&1
 S4="$TMP/s4/kit-perso-tests.yml"
 [ "$(nomsjobs "$S4")" = "filtre rust node resume " ] && [ "$(grep -c '^    runs-on: \[self-hosted, a\]$' "$S4")" = 4 ] && ! grep -q 'needs: filtre' <(sed -n '/^  rust:/,/^  node:/p' "$S4") \
   && ok "filtre et resume sur le runner déclaré, job non filtré sans needs" || ko "runner de filtre et resume"
+
+# draft : la CI générée saute les PR draft et se relance au passage en prête
+TYPES='    types: [opened, synchronize, reopened, ready_for_review]'
+suit() { grep -A1 "^  $1:\$" "$2" | tail -n 1; } # ligne qui suit l'événement
+[ "$(suit pull_request_target "$TMP/s0/kit-perso-deps.yml")" = "$TYPES" ] && [ "$(suit pull_request "$S0")" = "$TYPES" ] \
+  && ok "draft : types ready_for_review" || ko "draft : types ready_for_review"
+python3 "$G" --depot "$TMP/tout" --ref $SHA --sans-tests --sortie "$TMP/s5" >/dev/null 2>&1
+bad=0
+for f in "$TMP/s0/kit-perso-deps.yml" "$S0" "$TMP/s3/kit-perso-deps.yml" "$S3" "$TMP/s5/kit-perso-deps.yml"; do
+  n_j=$(nomsjobs "$f" | wc -w); n_if=$(grep -c '^    if: .*!github\.event\.pull_request\.draft' "$f")
+  [ "$n_j" -gt 0 ] && [ "$n_j" = "$n_if" ] || bad=1
+done
+[ "$bad" = 0 ] && [ ! -e "$TMP/s5/kit-perso-tests.yml" ] && ok "draft : chaque job saute les drafts" || ko "draft : chaque job saute les drafts"
+[ "$(sed -n '/^  resume:/,$p' "$S3" | grep '^    if:')" = '    if: ${{ !cancelled() && !github.event.pull_request.draft }}' ] \
+  && ok "draft : resume garde !cancelled()" || ko "draft : resume garde !cancelled()"
 
 # filtre-chemins.py : dépôt jetable avec commit de fusion (comme le checkout d'une PR : HEAD^1 = base)
 F="$RACINE/skills/ci-projet/filtre-chemins.py"

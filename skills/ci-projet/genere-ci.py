@@ -2,6 +2,7 @@
 """Génère les workflows CI kit-perso d'un projet hors de .github/ : kit-perso-deps.yml (job deps, pull_request_target)
 et kit-perso-tests.yml (jobs de tests par manifeste, pull_request), deux événements séparés pour qu'aucun check obligatoire
 ne soit satisfait par un job sauté.
+Chaque job saute les PR draft : la CI part au passage en prête (ready_for_review).
 Usage : genere-ci.py [--depot DIR] [--sans-tests] [--ref SHA] [--sortie DOSSIER]
 Sortie 2 + message sur stderr = refus (rien d'écrit). Stdlib uniquement."""
 import argparse, fnmatch, json, os, re, subprocess, sys
@@ -10,6 +11,7 @@ DEPOT_KIT = "https://github.com/stanixia-dev/kit-perso.git"
 ICI = os.path.dirname(os.path.abspath(__file__))
 MARQUEUR = "# JOBS-TESTS"
 DEPS, TESTS = "kit-perso-deps.yml", "kit-perso-tests.yml"
+PAS_DRAFT = "!github.event.pull_request.draft"  # vrai aussi sur push, sans pull_request
 
 def refus(msg):
     print(f"genere-ci : {msg}", file=sys.stderr)
@@ -91,7 +93,9 @@ def job(nom, etapes, env=None, cfg=CFG_DEFAUT):
     """etapes : str (run, guillemeté si besoin), ("brut", str) (run tel quel) ou ("bloc", [lignes]) (étape uses:)."""
     lignes = [f"  {nom}:"]
     if nom in cfg["chemins"]:  # job filtré : tourne seulement si `filtre` le décide
-        lignes += ["    needs: filtre", f"    if: ${{{{ needs.filtre.outputs.{nom} == 'true' }}}}"]
+        lignes += ["    needs: filtre", f"    if: ${{{{ {PAS_DRAFT} && needs.filtre.outputs.{nom} == 'true' }}}}"]
+    else:
+        lignes.append(f"    if: ${{{{ {PAS_DRAFT} }}}}")
     lignes += [f"    runs-on: {runs_on(cfg)}",
               "    timeout-minutes: 15",
               "    permissions:",
@@ -116,7 +120,7 @@ def job_filtre(sha, cfg, noms):
     kit = ["      - uses: " + CHECKOUT, "        with:", "          repository: stanixia-dev/kit-perso",
            f"          ref: {sha}", "          path: .kit-perso", "          persist-credentials: false"]
     return "\n".join([
-        "  filtre:", f"    runs-on: {runs_on(cfg)}", "    timeout-minutes: 5", "    permissions:", "      contents: read",
+        "  filtre:", f"    if: ${{{{ {PAS_DRAFT} }}}}", f"    runs-on: {runs_on(cfg)}", "    timeout-minutes: 5", "    permissions:", "      contents: read",
         "    outputs:"] + [f"      {n}: ${{{{ steps.decide.outputs.{n} }}}}" for n in filtres] + [
         "    steps:", "      - uses: " + CHECKOUT, "        with:", "          fetch-depth: 2",
         "          persist-credentials: false"] + kit + [
@@ -126,7 +130,7 @@ def job_filtre(sha, cfg, noms):
 
 def job_resume(cfg, noms):
     return "\n".join([
-        "  resume:", "    if: ${{ !cancelled() }}", "    needs: [" + ", ".join(noms) + "]",
+        "  resume:", f"    if: ${{{{ !cancelled() && {PAS_DRAFT} }}}}", "    needs: [" + ", ".join(noms) + "]",
         f"    runs-on: {runs_on(cfg)}", "    timeout-minutes: 5", "    permissions:", "      contents: read", "    steps:",
         "      - if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}",
         "        run: exit 1",

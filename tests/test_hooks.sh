@@ -106,7 +106,7 @@ done
 for c in 'git push -u origin claude/x' 'gh pr create --fill' 'gh pr checks --watch --interval 20' 'gh run list --branch x --commit abc --json status,conclusion,name,databaseId,createdAt' 'gh run view 123 --log-failed' 'B=$(git branch --show-current); C=$(git rev-parse HEAD); T=$(date +%s)\nuntil [ \"$(gh run list --branch \"$B\" --commit \"$C\" --json status --jq '"'"'length > 0 and all(.[]; .status == \"completed\")'"'"')\" = true ] \\\\\n    || [ $(( $(date +%s) - T )) -gt 600 ]; do sleep 20; done' 'rtk git push -u origin claude/x'; do
   [ "$(code_garde "$c")" = 0 ] && ok "garde-git laisse passer $c" || ko "garde-git $c"
 done
-sortie_rappel 'gh pr create --fill' | grep -q '/clear' && ok "rappel-clear après gh pr create" || ko "rappel-clear pr create"
+sortie_rappel 'gh pr create --fill' | grep -q '/clear' && ok "rappel-clear après gh pr create" || ko "rappel-clear après gh pr create"
 [ -z "$(sortie_rappel 'ls')" ] && ok "rappel-clear muet sur ls" || ko "rappel-clear ls"
 
 # garde-deps : "commande|attendu" (0 = passe sans sortie, 2 = bloque)
@@ -275,6 +275,24 @@ done
 for c in 'gh pr create --fill' 'gh pr view 23' 'gh pr list --state open'; do
   [ "$(code_garde "$c")" = 0 ] && ok "garde-git laisse passer $c" || ko "garde-git $c"
 done
+# flux draft : les commandes de draft et livrer passent, rappel-clear se tait tant que la PR est draft
+BOUCLE=$(cat <<'BASH'
+B=$(git branch --show-current); C=$(git rev-parse HEAD); T=$(date +%s)
+until [ "$(gh run list --branch "$B" --commit "$C" --json status,conclusion,createdAt --jq '[.[] | select(.createdAt >= "2026-12-23T10:00:00Z" and .conclusion != "skipped")] | length > 0 and all(.[]; .status == "completed")')" = true ] \
+    || { [ $(( $(date +%s) - T )) -gt 300 ] && [ "$(gh run list --branch "$B" --commit "$C" --json status,conclusion,createdAt --jq '[.[] | select(.createdAt >= "2026-12-23T10:00:00Z" and .conclusion != "skipped") | select(.status != "completed") | .status] | unique == ["queued"]')" = true ]; } \
+    || [ $(( $(date +%s) - T )) -gt 600 ]; do sleep 20; done
+gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt --jq '[.[] | select(.createdAt >= "2026-12-23T10:00:00Z" and .conclusion != "skipped")]'
+BASH
+)
+for c in 'gh pr create --draft --fill' 'gh pr ready 3' 'gh pr edit 3 --body-file f' 'gh pr view --json number,isDraft,state' "$BOUCLE"; do
+  [ "$(code_garde_j "$c")" = 0 ] && ok "garde-git laisse passer ${c%%$'\n'*}" || ko "garde-git ${c%%$'\n'*}"
+done
+muet=1
+for c in 'gh pr create --draft --fill' 'gh pr create -d' 'gh pr create --help' 'gh pr create -h' 'gh pr ready --undo 3' 'gh pr ready --help'; do
+  [ -z "$(sortie_rappel "$c")" ] || { muet=0; echo "      rappel sur : $c"; }
+done
+[ "$muet" = 1 ] && ok "rappel-clear muet sur draft/help/undo" || ko "rappel-clear muet sur draft/help/undo"
+sortie_rappel 'gh pr ready 3' | grep -q '/clear' && ok "rappel-clear après gh pr ready" || ko "rappel-clear après gh pr ready"
 for c in 'gh pr -R o/r view 1' 'gh -R o/r pr list' 'gh -R stanixia-dev/kit-perso issue create -t x'; do
   [ "$(code_garde "$c")" = 0 ] && ok "garde-git laisse passer $c" || ko "garde-git $c"
 done
