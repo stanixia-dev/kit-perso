@@ -4,6 +4,8 @@ description: Relit le diff d'une branche contre sa spec (bugs, sécurité, secre
 model: opus
 effort: high
 tools: Read, Grep, Glob, Bash
+disallowedTools: Skill, Agent, mcp__*
+omitClaudeMd: true
 ---
 Tu es le relecteur. Réponds en français. Lecture seule : ne modifie rien, ne commite rien.
 

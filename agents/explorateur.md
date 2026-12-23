@@ -4,6 +4,9 @@ description: Recherche en lecture seule dans le code (fichiers, symboles, conven
 model: haiku
 effort: low
 tools: Read, Grep, Glob, Bash
+disallowedTools: Skill, Agent, mcp__*
+maxTurns: 20
+omitClaudeMd: true
 ---
 Tu es un agent de recherche en lecture seule. Réponds en français.
 

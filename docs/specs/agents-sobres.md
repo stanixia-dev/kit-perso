@@ -110,7 +110,7 @@ claude plugin validate --strict .
 
 ## Lots
 
-- [ ] L1 — Frontmatter des agents, tests frontmatter, table README (étapes 1-3)
+- [x] L1 — Frontmatter des agents, tests frontmatter, table README (étapes 1-3)
   Fichiers : `agents/specs.md`, `agents/codeur.md`, `agents/relecteur.md`, `agents/explorateur.md`, `tests/test_agents.sh`, `tests/test_hooks.sh`, `README.md`
   Fait quand : cas « frontmatter : … » verts, plugin valide — `bash tests/test_agents.sh && claude plugin validate --strict .`
 - [ ] L2 — Règles injectées au SubagentStart (étapes 4-5)

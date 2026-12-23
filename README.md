@@ -38,7 +38,7 @@ puis redémarrer Claude Code. Pour développer sans installer : `claude --plugin
 ## Ajouter un élément
 
 - Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `livrer` : l'orchestrateur la lance de lui-même après une relecture OK, pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
-- Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale) ; rapport final borné en lignes.
+- Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale), `disallowedTools` (`Skill, Agent, mcp__*`), `omitClaudeMd: true` ; les règles dont il a besoin vont dans `hooks/regles-agents.md` ; rapport final borné en lignes.
 - Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh`.
 - Chaque ajout : montée MINEURE, entrée au CHANGELOG, et `claude plugin validate --strict .` vert.
 
@@ -228,6 +228,17 @@ Pas de `Read(**/.env.*)` : un refus l'emporte sur tout et rendrait `.env.example
 
 - Le brief de l'orchestrateur au codeur, avec ou sans lots (`Objectif`, `Branche`, `Fichiers`, `Contraintes`, `Fait quand`) peut porter une ligne `Autorisations : <ce que l'utilisateur a explicitement autorisé, avec la date>` (`aucune` sinon), reportée de la mémoire de l'orchestrateur ; elle n'autorise pas à contourner un hook ou un refus : si une action reste refusée, le codeur s'arrête et le signale au rapport.
 - Le brief de l'orchestrateur au relecteur reprend les lignes `Banc : <script> — … sur <sha>` du rapport du codeur, quand il y en a (voir « Scripts de banc »).
+
+## Agents sobres
+
+Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omitClaudeMd`), sans Skill, Agent ni outils MCP (`disallowedTools`, en plus de la liste `tools`).
+
+| Agent | model / effort | tools | maxTurns | Règles injectées |
+|---|---|---|---|---|
+| specs | opus / high | Read, Grep, Glob, Write, Bash | — | commun + specs |
+| codeur | sonnet / medium | Read, Grep, Glob, Edit, Write, Bash | — | commun + codeur |
+| relecteur | opus / high | Read, Grep, Glob, Bash | — | commun + relecteur |
+| explorateur | haiku / low | Read, Grep, Glob, Bash | 20 | commun |
 
 ## Flux avec lots
 
