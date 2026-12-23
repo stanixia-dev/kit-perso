@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.15.0 — 2026-12-23
+
+- Budget CPU commun (`scripts/budget-cpu.py`, variable `KIT_PERSO_BUDGET_CPU`) : les sous-suites de `tests/test_hooks.sh` tournent en parallèle (#69), ses cas réussis sont muets et il finit par un bilan.
+- Lots parallèles : marqueur `(parallèle)` dans les specs, skill `/kit-perso:lots-paralleles` (un codeur par worktree, intégration par cherry-pick), réglages `KIT_PERSO_CODEURS` et `.kit-perso-lots`.
+- Hooks : `urllib.request` n'est plus importé que pour interroger le réseau (40 à 55 ms de moins par hook concerné).
+
 ## 3.14.0 — 2026-12-23
 
 - Tags et releases automatiques : un workflow `release` crée le tag `v<version>` et publie la release GitHub (section du CHANGELOG) à chaque fusion sur `main`, avec rattrapage manuel d'une version par lancement. README : section « Tags et releases ».

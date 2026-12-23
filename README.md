@@ -1,6 +1,6 @@
 # kit-perso
 
-Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (draft, livrer, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
+Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (draft, livrer, lots-paralleles, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
 
 ## Installation
 
@@ -17,7 +17,7 @@ Ou en deux temps dans une session :
 /plugin install kit-perso@kit-perso
 ```
 
-Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 5 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:draft`, `/kit-perso:livrer`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
+Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 6 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:draft`, `/kit-perso:livrer`, `/kit-perso:lots-paralleles`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
 
 ## Mise à jour
 
@@ -53,7 +53,7 @@ Le run échoue sans rien créer si la version n'est pas au format `X.Y.Z`, si sa
 
 ## Ajouter un élément
 
-- Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `draft` et `livrer` : l'orchestrateur les lance de lui-même (`draft` après chaque commit, `livrer` après une relecture OK), pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
+- Skill : `skills/<nom-kebab-fr>/SKILL.md`, `name` = nom du dossier, `description` en français (ce qu'il fait + « À utiliser quand… »), `disable-model-invocation: true` dès qu'il y a un effet de bord (push, suppression, réseau), sauf `draft`, `livrer` et `lots-paralleles` (git local sur ses propres branches, comme `draft`) : l'orchestrateur les lance de lui-même (`draft` après chaque commit, `livrer` après une relecture OK, `lots-paralleles` quand la spec a une vague), pour que les projets avancent sans manipulation (push refusé hors `claude/*` par la skill, `main` bloqué par `garde-git`, secrets par `garde-secret` ; la fusion reste à l'utilisateur). Fichiers annexes dans le même dossier.
 - Agent : `agents/<nom>.md` avec `name`, `description`, `model`, `effort`, `tools` (liste minimale), `disallowedTools` (`Skill, Agent, mcp__*`), `omitClaudeMd: true` ; les règles dont il a besoin vont dans `hooks/regles-agents.md` ; rapport final borné en lignes.
 - Hook : script dans `hooks/`, déclaré dans `hooks/hooks.json` via `${CLAUDE_PLUGIN_ROOT}`, cas ajouté à `tests/test_hooks.sh` (ou à `tests/test_agents.sh`, qu'il appelle).
 - Chaque ajout : montée MINEURE, entrée au CHANGELOG, et `claude plugin validate --strict .` vert.
@@ -283,6 +283,32 @@ Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omit
 - Un lot = un ou plusieurs commits verts suffixés `(L<n>)` sur `claude/<sujet>`, case cochée dans le dernier ; une seule PR ; un seul relecteur, à la fin. Un fichier imprévu mais nécessaire est ajouté à la ligne `Fichiers :` du lot (mineur pour le relecteur) ; les lockfiles et la config d'outil touchés sont listés d'avance.
 - `> Coupure PR` se place là où une PR doit s'arrêter (obligatoire au-delà de 5 lots) ; si le brief arrête le codeur avant la prochaine coupure, il l'ajoute après le dernier lot traité. Le relecteur ignore le brief : le périmètre de la PR vient des cases et des coupures de la spec à HEAD.
 - Avec `> Coupure PR` : livrer la première PR, attendre que l'utilisateur la fusionne, faire `/clear`, puis créer `claude/<sujet>-2` depuis `main` à jour ; le codeur reprend aux lots non cochés (les cases cochées sont arrivées dans `main` avec la fusion).
+- Des lots marqués `(parallèle)` sont codés en même temps : voir « Budget CPU et lots parallèles ».
+
+## Budget CPU et lots parallèles
+
+Un seul budget CPU borne tout ce qui travaille en parallèle : `min(max(1, cœurs - 1), 8)` (`scripts/budget-cpu.py --taches N [--min-jobs M] [--detail]`, qui imprime le nombre de tâches simultanées et les cœurs par tâche). Il sert aux sous-suites de `tests/test_hooks.sh` (`tests/lance-suites.sh`, sorties dans l'ordre des suites, bilan et durée) et aux codeurs en worktrees.
+
+| Variable (bloc `env` de `settings.json`) | Effet |
+|---|---|
+| `KIT_PERSO_BUDGET_CPU` | remplace le budget (entier >= 1, ramené au nombre de cœurs ; invalide : signalé, défaut appliqué) |
+| `KIT_PERSO_CODEURS` | plafond de codeurs simultanés (défaut : `min(4, RAM disponible en Gio / 2)`) |
+
+**Lots parallèles.** Une spec marque `(parallèle)` les lots indépendants (règles : item Lots de `agents/specs.md`). La skill `/kit-perso:lots-paralleles <spec>` lance alors au plus `min(lots, budget / 2, plafond)` codeurs, chacun dans son worktree et sa branche `claude/<sujet>-L<n>`, intègre les lots réussis sur `claude/<sujet>` par `cherry-pick` (historique linéaire), lance les tests une fois, puis retire worktrees et branches. Un lot en conflit est refait une fois ; un lot en échec garde son worktree et sa branche, cités au rapport.
+
+**`.kit-perso-lots`** (facultatif, racine du projet) :
+
+```
+# commentaire
+codeurs 2
+env PYTEST_ADDOPTS=-n{jobs}
+```
+
+`codeurs <n>` (1-16, une fois) abaisse le nombre de codeurs. `env <NOM>=<valeur>` ajoute une variable ou remplace un défaut (`KIT_PERSO_BUDGET_CPU`, `CARGO_BUILD_JOBS`, `RUST_TEST_THREADS`, `MAKEFLAGS`, `CARGO_TARGET_DIR`) ; `{jobs}` et `{racine}` (checkout principal) sont remplacés. Toute autre ligne est refusée.
+
+**Limite cargo.** Dans un projet Rust (`Cargo.toml` à la racine), `CARGO_TARGET_DIR` pointe par défaut sur le `target/` du checkout principal : dépendances compilées une seule fois et disque épargné, mais cargo verrouille ce dossier, donc les compilations des codeurs passent l'une après l'autre.
+
+Tests : `bash tests/test_perf.sh` (appelé par `tests/test_hooks.sh`).
 
 ## Clôture et archivage
 

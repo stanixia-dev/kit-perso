@@ -29,6 +29,7 @@ Format de la spec (≤ 120 lignes, ≤ 200 si la section Conception est présent
      Fait quand : <critère> — `<commande de test>`
    ```
    Après chaque lot, les tests du projet doivent passer. Insère la ligne `> Coupure PR` entre deux lots là où une PR doit s'arrêter ; obligatoire au-delà de 5 lots (5 au plus par PR). Les commandes « Fait quand » ne citent pas le chemin de la spec : elle est archivée au dernier lot.
+   Un lot indépendant de ses voisins peut porter `(parallèle)` à la fin de sa 1re ligne : les lots non cochés consécutifs ainsi marqués, avant la prochaine `> Coupure PR`, sont codés en même temps (skill `lots-paralleles`). Leurs listes `Fichiers :` sont disjointes (ni même chemin, ni dossier parent ; la spec exceptée), chaque chemin entre backticks, sans `*` ; les fichiers partagés (README, CHANGELOG, version, déclaration des hooks…) vont dans un lot séquentiel ultérieur. Le dernier lot de la spec n'est jamais parallèle.
 
 Avant d'écrire, détecte la CI du dépôt (lecture seule, sans `git fetch` ; `main` si `origin/main` est absent) :
 - `W` : `git ls-tree --name-only origin/main .github/workflows/` filtré sur `*.yml|*.yaml` ; `D` : `git grep -q verifie-manifestes origin/main -- .github/workflows` (job `deps` du kit présent).

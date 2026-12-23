@@ -121,7 +121,7 @@ claude plugin validate --strict .
 - [x] L4 — Plan des lots et skill lots-paralleles (étape 4)
   Fichiers : `skills/lots-paralleles/SKILL.md`, `skills/lots-paralleles/plan-lots.py`, `tests/test_perf.sh`
   Fait quand : cas « plan : … » verts, plugin valide — `bash tests/test_hooks.sh && claude plugin validate --strict .`
-- [ ] L5 — Agents, README, CHANGELOG, version 3.15.0 (étape 5)
+- [x] L5 — Agents, README, CHANGELOG, version 3.15.0 (étape 5)
   Fichiers : `agents/codeur.md`, `agents/specs.md`, `README.md`, `CHANGELOG.md`, `.claude-plugin/plugin.json`, `tests/test_perf.sh`
   Fait quand : cas « doc : … » verts, suite complète verte, plugin valide — `bash tests/test_hooks.sh && claude plugin validate --strict .`
 
