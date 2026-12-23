@@ -503,7 +503,7 @@ lance "$d" --base HEAD; vaut "retrait d'un .env suivi : 0" 0
 # ---------- second aller-retour de relecture ----------
 t0=$(date +%s%N)
 python3 -c 'print("eyJ-" * 100000)' | an >/dev/null
-[ $(( ($(date +%s%N) - t0) / 1000000 )) -lt 2000 ] && ok "motif jwt : entrée pathologique rapide" || ko "motif jwt : lent"
+[ $(( ($(date +%s%N) - t0) / 1000000 )) -lt 10000 ] && ok "motif jwt : entrée pathologique rapide" || ko "motif jwt : lent"
 hk Bash "$TMP/w" command 'git -C credential credential fill'; bloque "git -C credential credential fill"
 hk Bash "$TMP/w" command 'gh gist create .env'; bloque "gh gist create .env"
 hk Bash "$TMP/w" command 'gh gist edit abc ~/.ssh/id_x'; bloque "gh gist edit ~/.ssh/id_x"

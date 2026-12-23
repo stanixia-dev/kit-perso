@@ -112,8 +112,8 @@ claude plugin validate --strict .
 - [x] L1 — Budget CPU (étape 1)
   Fichiers : `scripts/budget-cpu.py`, `tests/test_perf.sh`, `tests/test_hooks.sh`
   Fait quand : cas « budget : … » verts, suite complète verte — `bash tests/test_perf.sh && bash tests/test_hooks.sh`
-- [ ] L2 — Sous-suites de test_hooks.sh en parallèle, #69 (étape 2)
-  Fichiers : `tests/lance-suites.sh`, `tests/test_hooks.sh`, `tests/test_perf.sh`
+- [x] L2 — Sous-suites de test_hooks.sh en parallèle, #69 (étape 2)
+  Fichiers : `tests/lance-suites.sh`, `tests/test_hooks.sh`, `tests/test_perf.sh`, `tests/test_secrets.sh`
   Fait quand : cas « suites : … » verts, suite complète verte — `bash tests/test_perf.sh && bash tests/test_hooks.sh`
 - [ ] L3 — Import paresseux de urllib dans les hooks (étape 3)
   Fichiers : `hooks/deps_communs.py`, `hooks/verifie-runtime.py`, `tests/test_perf.sh`
