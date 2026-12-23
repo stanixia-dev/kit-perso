@@ -17,7 +17,7 @@ Adapter le kit à la machine qui le fait tourner : un seul « budget CPU », cal
 
 ## Conception
 
-**Mesures (2026-12-23, cette machine)** : `nproc` = 8 (VM, Xeon X5675 sans AVX), 7 Gio de RAM dont 6 disponibles, disque de 58 G. À chaque appel Bash, 7 hooks Python : 105 à 219 ms chacun pour `ls` (somme ≈ 1,1 s de CPU ; `python3 -c pass` : 34 ms). `deps_communs.py:3` et `verifie-runtime.py:9` importent `urllib.request` au démarrage : 40 à 55 ms par hook (`python3 -X importtime`), pour 5 hooks par appel Bash, alors que le réseau ne sert qu'à l'examen d'un paquet.
+**Mesures (2026-12-23, cette machine)** : `nproc` = 8 (VM, Xeon X5675 sans AVX), 7 Gio de RAM dont 6 disponibles, disque de 58 G (RAM portée à 16 Gio par l'utilisateur fin décembre 2026 : K reste à 3, limité par les cœurs, `B // 2`). À chaque appel Bash, 7 hooks Python : 105 à 219 ms chacun pour `ls` (somme ≈ 1,1 s de CPU ; `python3 -c pass` : 34 ms). `deps_communs.py:3` et `verifie-runtime.py:9` importent `urllib.request` au démarrage : 40 à 55 ms par hook (`python3 -X importtime`), pour 5 hooks par appel Bash, alors que le réseau ne sert qu'à l'examen d'un paquet.
 
 **Budget CPU** — `scripts/budget-cpu.py` (CLI + fonctions importables) :
 - `C` = `len(os.sched_getaffinity(0))` (même valeur que `nproc`) ; `KIT_PERSO_NPROC` le remplace (tests seulement).
