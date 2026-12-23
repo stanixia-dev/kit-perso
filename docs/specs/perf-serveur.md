@@ -100,12 +100,12 @@ bash tests/test_hooks.sh
 claude plugin validate --strict .
 ```
 
-## Questions ouvertes
+## Décisions (validées par l'utilisateur le 2026-12-23)
 
-1. `CARGO_TARGET_DIR` partagé par défaut (disque) au prix de compilations l'une après l'autre (verrou cargo, non mesuré ici) ; ou un dossier par lot, plus de disque ?
-2. Plafonds : budget 8, codeurs 4, 2 Gio de RAM par codeur. À garder ?
-3. Points chauds non retenus : `verifie-manifestes --hook post` lance 4 `git` même pour `ls` (une voie rapide pour les commandes en lecture seule affaiblirait le contrôle) ; un seul processus par événement au lieu de 4 hooks (refonte, montée MAJEURE possible). À traiter dans une autre spec ?
-4. Si le runner auto-hébergé de #47 tourne sur cette machine, il prend les mêmes cœurs : faut-il régler `KIT_PERSO_BUDGET_CPU` plus bas, ou le déclarer dans la config ?
+1. `CARGO_TARGET_DIR` partagé par défaut (économie de disque) ; un `.kit-perso-lots` peut le surcharger.
+2. Plafonds gardés : budget 8, codeurs 4, 2 Gio de RAM par codeur.
+3. Points chauds non retenus (`verifie-manifestes --hook post`, processus unique par événement) : spec séparée, hors de ce chantier.
+4. Le runner auto-hébergé de #47 tourne sur un autre serveur : aucun ajustement du budget.
 
 ## Lots
 
