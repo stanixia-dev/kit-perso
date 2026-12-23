@@ -1,6 +1,6 @@
 # Tags et releases automatiques
 
-Statut : en cours
+Statut : livrée
 
 ## Objectif
 
@@ -110,15 +110,15 @@ Script simulé en local avec un `gh` factice : version vide → v3.13.0 sur `1bc
 
 ## Critères d'acceptation
 
-- [ ] Le README documente le workflow, le rattrapage et la copie du fichier depuis l'archive de la spec — test : `grep -q '^## Tags et releases' README.md && grep -q 'gh workflow run release.yml' README.md`
-- [ ] Version 3.14.0 avec son entrée au CHANGELOG, plugin valide — test : `claude plugin validate --strict . && grep -q '^## 3.14.0 — ' CHANGELOG.md`
-- [ ] (non-régression) Les tests des hooks passent, `tests.yml` et `deps.yml` sont inchangés — test : `bash tests/test_hooks.sh && git diff --quiet origin/main -- .github/workflows/tests.yml .github/workflows/deps.yml`
-- [ ] Après fusion, le run `release` est vert et la release `v3.14.0` existe, marquée Latest, sur le commit de fusion, avec la section 3.14.0 en corps — test : manuel (`gh release view v3.14.0` ; `git ls-remote --tags origin v3.14.0` = SHA de la fusion)
-- [ ] Idempotence : relancer le run (Re-run, ou dispatch sans version) affiche « déjà présente », reste vert et ne crée rien — test : manuel (`gh release list` inchangé)
-- [ ] Rattrapage : dispatch 3.12.0 puis 3.13.0 → tags sur `524d869…` et `1bcdad0…`, releases non Latest — test : manuel (`git ls-remote --tags origin` ; `gh release list`, Latest reste v3.14.0)
-- [ ] (négatif) Dispatch `version=9.9.9` → run rouge « section « ## 9.9.9 — AAAA-MM-JJ » absente ou vide », aucun tag créé — test : manuel (`gh run view --log-failed` ; `git ls-remote --tags origin v9.9.9` vide)
-- [ ] (négatif) Dispatch `version=3.13` → run rouge « version invalide » — test : manuel (`gh run view --log-failed`)
-- [ ] (négatif) Dispatch depuis une autre branche (`--ref claude/tags-releases`) → job `skipped`, rien de publié — test : manuel (`gh run list --workflow release.yml`)
+- [x] Le README documente le workflow, le rattrapage et la copie du fichier depuis l'archive de la spec — test : `grep -q '^## Tags et releases' README.md && grep -q 'gh workflow run release.yml' README.md`
+- [x] Version 3.14.0 avec son entrée au CHANGELOG, plugin valide — test : `claude plugin validate --strict . && grep -q '^## 3.14.0 — ' CHANGELOG.md`
+- [x] (non-régression) Les tests des hooks passent, `tests.yml` et `deps.yml` sont inchangés — test : `bash tests/test_hooks.sh && git diff --quiet origin/main -- .github/workflows/tests.yml .github/workflows/deps.yml`
+- [ ] Après fusion, le run `release` est vert et la release `v3.14.0` existe, marquée Latest, sur le commit de fusion, avec la section 3.14.0 en corps — test : manuel (`gh release view v3.14.0` ; `git ls-remote --tags origin v3.14.0` = SHA de la fusion) — à vérifier par l'utilisateur après fusion
+- [ ] Idempotence : relancer le run (Re-run, ou dispatch sans version) affiche « déjà présente », reste vert et ne crée rien — test : manuel (`gh release list` inchangé) — à vérifier par l'utilisateur après fusion
+- [ ] Rattrapage : dispatch 3.12.0 puis 3.13.0 → tags sur `524d869…` et `1bcdad0…`, releases non Latest — test : manuel (`git ls-remote --tags origin` ; `gh release list`, Latest reste v3.14.0) — à vérifier par l'utilisateur après fusion
+- [ ] (négatif) Dispatch `version=9.9.9` → run rouge « section « ## 9.9.9 — AAAA-MM-JJ » absente ou vide », aucun tag créé — test : manuel (`gh run view --log-failed` ; `git ls-remote --tags origin v9.9.9` vide) — à vérifier par l'utilisateur après fusion
+- [ ] (négatif) Dispatch `version=3.13` → run rouge « version invalide » — test : manuel (`gh run view --log-failed`) — à vérifier par l'utilisateur après fusion
+- [ ] (négatif) Dispatch depuis une autre branche (`--ref claude/tags-releases`) → job `skipped`, rien de publié — test : manuel (`gh run list --workflow release.yml`) — à vérifier par l'utilisateur après fusion
 
 ## Tests
 
@@ -139,6 +139,6 @@ git diff --quiet origin/main -- .github/workflows/tests.yml .github/workflows/de
 - [x] L1 — Documenter le workflow dans le README (étape 1)
   Fichiers : `README.md`
   Fait quand : section présente — `grep -q '^## Tags et releases' README.md && bash tests/test_hooks.sh`
-- [ ] L2 — Version 3.14.0, CHANGELOG, clôture et archivage de la spec (étapes 2-3)
+- [x] L2 — Version 3.14.0, CHANGELOG, clôture et archivage de la spec (étapes 2-3)
   Fichiers : `CHANGELOG.md`, `.claude-plugin/plugin.json`, `docs/specs/archives/tags-releases.md`
   Fait quand : plugin valide et tests verts — `claude plugin validate --strict . && bash tests/test_hooks.sh`
