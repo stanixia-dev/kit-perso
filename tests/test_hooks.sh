@@ -10,10 +10,18 @@ verifie_kit() {
   local fin; fin=$(git -C "$RACINE" branch --show-current; git -C "$RACINE" rev-parse HEAD; git -C "$RACINE" status --porcelain)
   [ "$fin" = "$ETAT_KIT_DEBUT" ] || { echo "ECHEC le dépôt du kit a changé pendant les tests (branche, HEAD ou arbre)"; return 1; }
 }
-trap 'rc=$?; verifie_kit || rc=1; exit $rc' EXIT
-ECHECS=0
-ok() { echo "OK    $1"; }
+SORTIE_SUITES=$(mktemp) || exit 1
+trap 'rc=$?; rm -f "$SORTIE_SUITES"; verifie_kit || rc=1; exit $rc' EXIT
+OKS=0; ECHECS=0
+ok() { OKS=$((OKS + 1)); }
 ko() { echo "ECHEC $1"; ECHECS=$((ECHECS + 1)); }
+
+# Les sous-suites tournent pendant les cas de ce fichier, qui gardent un cœur du budget.
+read -r _ BUDGET_CPU < <(python3 scripts/budget-cpu.py --taches 1) || BUDGET_CPU=1
+KIT_PERSO_BUDGET_CPU=$((BUDGET_CPU > 1 ? BUDGET_CPU - 1 : 1)) bash tests/lance-suites.sh \
+  tests/test_manifestes.sh tests/test_secrets.sh tests/test_runtime.sh tests/test_ci_projet.sh \
+  tests/test_archiver_memoire.sh tests/test_contre_test.sh tests/test_agents.sh tests/test_perf.sh >"$SORTIE_SUITES" 2>&1 &
+PID_SUITES=$!
 
 code_garde() { # $1 = commande
   printf '{"tool_input":{"command":"%s"},"cwd":"/tmp"}' "$1" | python3 hooks/garde-git.py >/dev/null 2>&1
@@ -341,19 +349,7 @@ done
 [ "$(code_deps 'npm i depublie')" = 0 ] && sortie_deps 'npm i depublie' | grep -q 'vérification impossible' \
   && ok "garde-deps avertit sur une réponse de registre mal formée" || ko "garde-deps réponse mal formée"
 
-bash tests/test_manifestes.sh | grep -v '^OK' | sed 's/^/manifestes: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_manifestes.sh"
-bash tests/test_secrets.sh | grep -v '^OK' | sed 's/^/secrets: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_secrets.sh"
-bash tests/test_runtime.sh | grep -v '^OK' | sed 's/^/runtime: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_runtime.sh"
-bash tests/test_ci_projet.sh | grep -v '^OK' | sed 's/^/ci-projet: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_ci_projet.sh"
-bash tests/test_archiver_memoire.sh | grep -v '^OK' | sed 's/^/archiver-memoire: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_archiver_memoire.sh"
-bash tests/test_contre_test.sh | grep -v '^OK' | sed 's/^/contre-test: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_contre_test.sh"
-bash tests/test_agents.sh | grep -v '^OK' | sed 's/^/agents: /'
-[ "${PIPESTATUS[0]}" = 0 ] || ko "tests/test_agents.sh"
-
-exit $((ECHECS > 0))
+wait "$PID_SUITES"; code_suites=$?
+cat "$SORTIE_SUITES"
+echo "Bilan : $OKS OK, $ECHECS échecs"
+exit $((ECHECS > 0 || code_suites > 0))
