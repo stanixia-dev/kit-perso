@@ -860,8 +860,8 @@ def controle_banc(cmd, cwd):
     if m:
         vers = os.path.join(base0, os.path.expanduser(m.group(1)))
         cible = os.path.realpath(vers)
-        # worktree : le `cd` du shell résout `..` textuellement, la cible doit être la même des deux façons
-        if cible == r or (os.path.realpath(os.path.normpath(vers)) == cible and cible in racines_worktrees(r)):
+        # le `cd` du shell résout `..` textuellement : la cible doit être la même des deux façons
+        if os.path.realpath(os.path.normpath(vers)) == cible and (cible == r or cible in racines_worktrees(r)):
             avec_cd, rb, s = True, cible, m.group(2)
     filtre, arg = None, None
     m = None if nl else re.fullmatch(
@@ -1034,11 +1034,18 @@ def valeurs_connues(cwd):
     for nom in (".env", ".env.local"):
         valeurs_env(os.path.join(cwd, nom), ajoute)
     racine, _, masques, _, _ = directives_du_depot(cwd)
-    for g in masques:
-        for rel in glob.glob(g, root_dir=racine):
-            f = os.path.join(racine, rel)
-            if os.path.isfile(f):
-                valeurs_env(f, ajoute)
+    if racine:
+        # un banc peut tourner dans un autre worktree : mêmes masques (ceux de `racine`), appliqués à chacun
+        worktrees = racines_worktrees(racine)
+        for w in worktrees:
+            for nom in (".env", ".env.local"):
+                valeurs_env(os.path.join(w, nom), ajoute)
+        for w in worktrees | {racine}:
+            for g in masques:
+                for rel in glob.glob(g, root_dir=w):
+                    f = os.path.join(w, rel)
+                    if os.path.isfile(f):
+                        valeurs_env(f, ajoute)
     return sorted(vals, key=len, reverse=True)
 
 def masque_texte(s, connus, trouves):

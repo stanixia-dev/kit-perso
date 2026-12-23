@@ -709,6 +709,19 @@ grep -q 'lien symbolique' <<<"$ERREUR" && ok "banc worktree : message de lien" |
 rm "$w/scripts"
 hk Bash "$d" command "cd $w && scripts/banc.sh"; bloque "banc worktree : script absent"
 grep -q 'illisible ou absent' <<<"$ERREUR" && ok "banc worktree : message d'absence" || ko "banc worktree : message d'absence"
+# `..` après un lien, forme `cd <racine>` : le shell lancerait le script de « piege2 »
+mkdir -p "$TMP/piege2/scripts"; ln -s "$d/scripts" "$TMP/piege2/l"; printf '#!/bin/sh\nenv\n' > "$TMP/piege2/scripts/banc.sh"
+hk Bash "$d" command "cd $TMP/piege2/l/.. && scripts/banc.sh"; bloque "banc : cd racine, .. après un lien symbolique"
+# masquage : valeurs des fichiers `masque` et `.env` des worktrees du dépôt
+d=$(banc_wt wt5); w="$d-wt"; WV="valeur-wt""-${A36:0:10}"; WE="valeur-env""-${A36:0:10}"
+mkdir -p "$w/.banc"; printf 'X_PASSWORD=%s\n' "$WV" > "$w/.banc/x.env"; printf 'Y_TOKEN=%s\n' "$WE" > "$w/.env"
+rm "$w/.garde-secret-exceptions"  # les masques sont ceux de la racine de la session
+po PostToolUse Bash "$d" stdout "mdp $WV fin"
+grep -q 'masqué:valeur-connue' <<<"$SORTIE" && ok "banc worktree : masque du worktree" || ko "banc worktree : masque du worktree"
+sans_secret "banc worktree : masquage" "$WV"
+po PostToolUse Bash "$d" stdout "jeton $WE fin"
+grep -q 'masqué:valeur-connue' <<<"$SORTIE" && ok "banc worktree : .env du worktree" || ko "banc worktree : .env du worktree"
+sans_secret "banc worktree : masquage .env" "$WE"
 # ---------- scripts de banc : mention textuelle tolérée ----------
 d=$(banc_filtre bm1); rm -r "$d/.banc"  # le scan de git commit refuserait le fichier d'identifiants non suivi
 for c in "gh issue create --title t --body 'lance scripts/banc.sh connexion'" 'gh pr edit 3 --body "voir banc.sh"' \
