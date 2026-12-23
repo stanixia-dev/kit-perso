@@ -77,23 +77,27 @@ g -C "$D" checkout -q main
   && [ "$(g -C "$D" for-each-ref)" = "$REFS" ] && ok "propre : rien derrière, dépôt intact" || ko "propre"
 
 # liens de workspace npm : dans le clone, ils visent les paquets du clone, pas ceux de l'origine
-D="$TMP/espaces"
-mkdir -p "$D/tests" "$D/packages/kit" "$D/packages/app"; g -C "$D" init -q -b main
+D="$TMP/avec espaces"
+mkdir -p "$D/tests" "$D/packages/le kit" "$D/packages/app"; g -C "$D" init -q -b main
 echo 'node_modules/' > "$D/.gitignore"
-echo 1 > "$D/packages/kit/val"; printf '#!/bin/sh\necho 1\n' > "$D/packages/kit/cli"; chmod +x "$D/packages/kit/cli"
+echo 1 > "$D/packages/le kit/val"; printf '#!/bin/sh\necho 1\n' > "$D/packages/le kit/cli"; chmod +x "$D/packages/le kit/cli"
 echo a > "$D/packages/app/f"; echo true > "$D/tests/t.sh"
 g -C "$D" add -A; g -C "$D" commit -q -m base
 g -C "$D" checkout -q -b b1
-echo 2 > "$D/packages/kit/val"; printf '#!/bin/sh\necho 2\n' > "$D/packages/kit/cli"; echo ': b1' > "$D/tests/t.sh"
+echo 2 > "$D/packages/le kit/val"; printf '#!/bin/sh\necho 2\n' > "$D/packages/le kit/cli"; echo ': b1' > "$D/tests/t.sh"
 mkdir -p "$D/packages/neuf"; echo n > "$D/packages/neuf/val"
 g -C "$D" add -A; g -C "$D" commit -q -m b1
 mkdir -p "$D/node_modules/@x" "$D/node_modules/.bin" "$D/node_modules/tiers" "$D/packages/app/node_modules"
 echo t > "$D/node_modules/tiers/marq"
-ln -s ../../packages/kit "$D/node_modules/@x/kit"
-ln -s "$D/packages/kit" "$D/node_modules/absolu"
+ln -s "../../packages/le kit" "$D/node_modules/@x/kit"
+ln -s "$D/packages/le kit" "$D/node_modules/absolu"
 ln -s ../packages/neuf "$D/node_modules/neuf"
 ln -s ../@x/kit/cli "$D/node_modules/.bin/cli"
-ln -s ../../kit "$D/packages/app/node_modules/kit"
+ln -s "../../le kit" "$D/packages/app/node_modules/kit"
+ln -s "$D/packages/le kit/cli" "$D/node_modules/.bin/abscli"
+printf '#!/bin/sh\necho dehors\n' > "$TMP/dehors"; chmod +x "$TMP/dehors"
+ln -s ../../../dehors "$D/node_modules/.bin/dehors"
+for c in .cache .vite .vite-temp .vitest .pnpm; do mkdir "$D/node_modules/$c"; echo c > "$D/node_modules/$c/marq"; done
 # etat : contenu et cibles des liens des node_modules de l'origine
 etat() { (cd "$D" && find node_modules packages/app/node_modules -printf '%p %y %l\n' | LC_ALL=C sort); }
 AVANT=$(etat)
@@ -104,6 +108,10 @@ vu "lien de workspace relatif (@portée) vers le clone" '[ "$(cat node_modules/@
 vu "lien de workspace absolu vers le clone" '[ "$(cat node_modules/absolu/val)" = 1 ]'
 vu "lien de workspace d'un sous-paquet vers le clone" '[ "$(cat packages/app/node_modules/kit/val)" = 1 ]'
 vu "node_modules/.bin vise le paquet du clone" '[ "$(node_modules/.bin/cli)" = 1 ]'
+vu "lien absolu de .bin vers un fichier local : vise le clone" '[ "$(node_modules/.bin/abscli)" = 1 ]'
+vu "lien relatif de .bin sortant du dépôt : toujours résolu" '[ "$(node_modules/.bin/dehors)" = dehors ]'
+vu "(négatif) caches de node_modules non liés à l'origine" 'for c in .cache .vite .vite-temp .vitest; do [ ! -e "node_modules/$c" ] && [ ! -L "node_modules/$c" ] || exit 1; done'
+vu "(non-régression) .pnpm toujours visible" 'test -e node_modules/.pnpm/marq'
 vu "(négatif) paquet ajouté par la branche : absent sur la base" '[ ! -e node_modules/neuf/val ]'
 vu "(non-régression) paquet tiers toujours visible" 'test -e node_modules/tiers/marq'
 vu "écriture dans node_modules du clone" 'echo z > node_modules/nouveau && echo z > node_modules/@x/nouveau && echo z > node_modules/.bin/nouveau'

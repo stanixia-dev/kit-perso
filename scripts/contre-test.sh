@@ -38,10 +38,19 @@ git clone -q --shared --no-checkout "$R" "$T/d" 2>/dev/null || erreur "clone imp
 git -C "$T/d" checkout -q --detach "$B" 2>/dev/null || erreur "checkout de la base impossible"
 git -C "$T/d" checkout -q "$H" -- "${FICHIERS[@]}" 2>/dev/null || erreur "checkout des fichiers de test impossible"
 
-# chemin, relatif à $R, du paquet local (hors node_modules) visé par le lien $1
+# chemin physique visé par le lien $1 (fichier : dossier parent résolu, puis nom) ; à appeler dans $(...)
+resolu() {
+  local c
+  [ -L "$1" ] || return 1
+  if [ -d "$1" ]; then cd -P "$1" 2>/dev/null && pwd -P; return; fi
+  c=$(readlink "$1")
+  [[ $c == /* ]] || c=$(dirname "$1")/$c
+  (cd -P "$(dirname "$c")" 2>/dev/null && printf '%s/%s' "$(pwd -P)" "${c##*/}")
+}
+# chemin, relatif à $R, du fichier ou paquet local (hors node_modules) visé par le lien $1
 cible_locale() {
   local c
-  [ -L "$1" ] && c=$(cd -P "$1" 2>/dev/null && pwd -P) || return 1
+  c=$(resolu "$1") || return 1
   case $c/ in "$R"/*) ;; *) return 1 ;; esac
   c=${c#"$R"}
   case $c/ in */node_modules/*) return 1 ;; esac
@@ -70,13 +79,15 @@ lier_modules() {
     n=${e##*/}
     case $n in
       .bin) mkdir "$dest/$n"
-        # liens relatifs recopiés tels quels : ils se résolvent alors dans le clone
+        # liens relatifs restant dans le dépôt recopiés tels quels : ils se résolvent alors dans le clone
         for f in "$e"/*; do
-          if [ -L "$f" ] && [[ $(readlink "$f") != /* ]]; then ln -s "$(readlink "$f")" "$dest/$n/${f##*/}"
+          if [ -L "$f" ] && [[ $(readlink "$f") != /* && $(resolu "$f") == "$R"/* ]]; then ln -s "$(readlink "$f")" "$dest/$n/${f##*/}"
           else lier "$f" "$dest/$n/${f##*/}"; fi
         done ;;
       @*) mkdir "$dest/$n"
         for f in "$e"/*; do lier "$f" "$dest/$n/${f##*/}"; done ;;
+      # caches d'outils : pas de lien, sinon ils écrivent dans l'origine ; recréés au besoin dans le clone
+      .cache|.vite|.vite-temp|.vitest) [ -d "$e" ] || lier "$e" "$dest/$n" ;;
       *) lier "$e" "$dest/$n" ;;
     esac
   done
