@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.12.0 — 2026-12-23
+
+- regles-agents : nouvelle règle commune aux 4 agents, ne rien affirmer sans l'avoir vérifié (existence d'un fichier, symbole, commande ou version contrôlée avant de le citer, sauf ce qui est proposé à la création), sources citées au rapport, non vérifié marqué comme tel.
+
 ## 3.11.0 — 2026-12-23
 
 - Agents sobres : les 4 agents ne chargent plus le CLAUDE.md global (`omitClaudeMd`) ni Skill, Agent ou outils MCP (`disallowedTools`) ; `explorateur` est borné à 20 tours. Nouveaux hooks : `regles-agents` (SubagentStart, règles par agent, complétables par `regles-locales.md`), `arbre-propre` (SubagentStop, relance une fois le codeur à l'arbre sale) et `alerte-disque` (SessionStart, seuil `KIT_PERSO_SEUIL_DISQUE`, défaut 85). README : section « Agents sobres ».
