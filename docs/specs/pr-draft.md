@@ -103,7 +103,7 @@ Section « Fin de livraison », remplacer « Après `gh pr create` » par « Apr
 
 ## Lots
 
-- [ ] L1 — CI générée qui saute les drafts (étape 1)
+- [x] L1 — CI générée qui saute les drafts (étape 1)
   Fichiers : `skills/ci-projet/modele-tests.yml`, `skills/ci-projet/modele-deps.yml`, `skills/ci-projet/genere-ci.py`, `tests/test_ci_projet.sh`
   Fait quand : cas `draft : *` verts — `bash tests/test_ci_projet.sh`
 - [ ] L2 — rappel-clear adapté au draft (étape 2)
