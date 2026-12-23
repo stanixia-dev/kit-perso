@@ -71,11 +71,45 @@ out=$(echo '{"agent_type":"codeur"}' | python3 "$TMP/regles-agents.py" 2>"$TMP/e
 [ -f "$RACINE/hooks/regles-agents.md" ] && ! grep -qiE '/home/|opus|sonnet|haiku' "$RACINE/hooks/regles-agents.md" \
   && ok "regles : fichier générique" || ko "regles : fichier générique"
 
+# arbre
+ARBRE="$RACINE/hooks/arbre-propre.py"
+DEPOT="$TMP/depot"; HORS="$TMP/hors"; mkdir -p "$DEPOT" "$HORS"
+git -C "$DEPOT" init -q
+echo a > "$DEPOT/suivi.txt"; echo '*.log' > "$DEPOT/.gitignore"
+git -C "$DEPOT" add -A; git -C "$DEPOT" -c user.name=t -c user.email=t@t commit -qm init
+arbre() { # $1 = agent_type, $2 = cwd, $3 = stop_hook_active
+  printf '{"hook_event_name":"SubagentStop","agent_type":"%s","cwd":"%s","stop_hook_active":%s}' "$1" "$2" "${3:-false}" \
+    | python3 "$ARBRE" 2>/dev/null
+}
+raison() { python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["decision"]=="block"; print(d["reason"])' 2>/dev/null; }
+muet() { # nom, puis arguments d'arbre
+  local nom=$1 out rc; shift
+  out=$(arbre "$@"); rc=$?
+  [ -f "$ARBRE" ] && [ "$rc" = 0 ] && [ -z "$out" ] && ok "arbre : $nom" || ko "arbre : $nom"
+}
+touch "$DEPOT/ignore.log"
+muet propre kit-perso:codeur "$DEPOT"
+echo b >> "$DEPOT/suivi.txt"
+r=$(arbre kit-perso:codeur "$DEPOT" | raison)
+grep -q 'suivi.txt' <<<"$r" && grep -q 'ne commite pas' <<<"$r" && ok "arbre : modifié" || ko "arbre : modifié"
+muet "relance unique" kit-perso:codeur "$DEPOT" true
+muet "autre agent" kit-perso:relecteur "$DEPOT"
+muet "hors dépôt" kit-perso:codeur "$HORS"
+git -C "$DEPOT" checkout -q suivi.txt
+mkdir "$DEPOT/sous"; echo n > "$DEPOT/sous/nouveau é.txt"
+r=$(arbre codeur "$DEPOT" | raison)
+grep -q 'sous/nouveau é.txt' <<<"$r" && ok "arbre : non suivi" || ko "arbre : non suivi"
+rm -r "$DEPOT/sous"
+for i in 01 02 03 04 05 06 07 08 09 10 11 12; do touch "$DEPOT/f$i"; done
+r=$(arbre kit-perso:codeur "$DEPOT" | raison)
+[ "$(grep -oE '\bf[0-9]{2}\b' <<<"$r" | wc -l)" = 10 ] && grep -q 'et 2 autres' <<<"$r" && ok "arbre : liste tronquée" || ko "arbre : liste tronquée"
+
 # hooks.json
 declare_hook() { # $1 = événement, $2 = script
   python3 -c 'import json,sys; d=json.load(open(sys.argv[1]))["hooks"]; assert any(sys.argv[3] in h["command"] and "${CLAUDE_PLUGIN_ROOT}" in h["command"] and "matcher" not in g for g in d[sys.argv[2]] for h in g["hooks"])' \
     "$RACINE/hooks/hooks.json" "$1" "$2" 2>/dev/null
 }
 declare_hook SubagentStart regles-agents.py && ok "hooks.json : SubagentStart" || ko "hooks.json : SubagentStart"
+declare_hook SubagentStop arbre-propre.py && ok "hooks.json : SubagentStop" || ko "hooks.json : SubagentStop"
 
 exit $((ECHECS > 0))

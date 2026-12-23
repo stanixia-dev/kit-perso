@@ -242,6 +242,8 @@ Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omit
 
 **Règles injectées** : faute de CLAUDE.md global, le hook `SubagentStart` (`hooks/regles-agents.py`) donne à chaque agent du kit les sections `## commun` et `## <agent>` de `hooks/regles-agents.md`, puis celles de `$CLAUDE_PLUGIN_DATA/regles-locales.md` (repli `~/.claude/plugins/data/kit-perso/`). Ce second fichier, facultatif, est créé par l'utilisateur pour les règles propres à sa machine ; son dossier est protégé contre l'agent. Les autres agents ne reçoivent rien ; toute erreur laisse l'agent démarrer sans règles (message sur stderr).
 
+**Arbre propre** : quand le codeur s'arrête avec un arbre git sale (fichiers modifiés, ou non suivis et non ignorés), `hooks/arbre-propre.py` (`SubagentStop`) le relance une seule fois, avec au plus 10 chemins : commiter le travail vert, ou laisser l'état rouge tel quel et le citer au rapport. Silencieux pour les autres agents, hors dépôt ou si git échoue.
+
 ## Flux avec lots
 
 À utiliser quand la spec se découpe en lots testables séparément ; sinon, le flux reste inchangé. Le format est l'item Lots de `agents/specs.md`.

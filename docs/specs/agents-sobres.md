@@ -116,7 +116,7 @@ claude plugin validate --strict .
 - [x] L2 — Règles injectées au SubagentStart (étapes 4-5)
   Fichiers : `hooks/regles-agents.py`, `hooks/regles-agents.md`, `hooks/hooks.json`, `tests/test_agents.sh`, `README.md`
   Fait quand : cas « regles : … » verts, suite complète verte — `bash tests/test_agents.sh && bash tests/test_hooks.sh`
-- [ ] L3 — Arbre propre au SubagentStop du codeur (étape 6)
+- [x] L3 — Arbre propre au SubagentStop du codeur (étape 6)
   Fichiers : `hooks/arbre-propre.py`, `hooks/hooks.json`, `tests/test_agents.sh`, `README.md`
   Fait quand : cas « arbre : … » verts, suite complète verte — `bash tests/test_agents.sh && bash tests/test_hooks.sh`
 - [ ] L4 — Alerte disque au SessionStart, version 3.11.0, CHANGELOG (étapes 7-8)
