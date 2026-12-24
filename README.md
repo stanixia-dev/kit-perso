@@ -251,7 +251,7 @@ Les hooks protègent déjà les réglages Claude (`~/.claude/settings*.json`, `*
 }
 ```
 
-À faire **après** la fusion de la PR qui introduit le contrôle (sinon elle n'aurait pas pu modifier les workflows). Sur GitHub : Settings > Rules > Rulesets > New branch ruleset, cible `main`, « Require status checks » : `hooks` et `deps` (noms de jobs, affichés `tests / hooks` et `deps / deps` ; pas `release`, qui ne tourne que sur `push`). Réglage du dépôt, à faire à la main.
+À faire **après** la fusion de la PR qui introduit le contrôle (sinon elle n'aurait pas pu modifier les workflows). Sur GitHub : Settings > Rules > Rulesets > New branch ruleset, cible `main`, « Require status checks » : `hooks` et `deps` (noms de jobs, affichés `tests / hooks` et `deps / deps` ; pas `release`, qui ne tourne pas sur les PR). Réglage du dépôt, à faire à la main.
 
 Pas de `Read(**/.env.*)` : un refus l'emporte sur tout et rendrait `.env.example` illisible.
 

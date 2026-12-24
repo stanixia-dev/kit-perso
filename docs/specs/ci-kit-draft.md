@@ -130,3 +130,9 @@ bash tests/lance-suites.sh tests/test_*.sh
 - [x] L2 — Doc, CHANGELOG et version (étape 5)
   Fichiers : `README.md`, `CHANGELOG.md`, `.claude-plugin/plugin.json`
   Fait quand : toutes les suites vertes — `bash tests/lance-suites.sh tests/test_*.sh`
+
+> Coupure PR
+
+- [ ] L3 — Validation manuelle après fusion (critères « Après fusion »)
+  Fichiers : `docs/specs/ci-kit-draft.md` (cocher les critères manuels, `Statut : livrée`, `git mv` vers `docs/specs/archives/`)
+  Fait quand : l'utilisateur confirme dans l'onglet Actions qu'un push sur une PR draft du kit donne `hooks` et `deps` « skipped », que `gh pr ready` les lance sur le même commit, et que `/kit-perso:draft` ne signale plus « workflows sans saut des drafts »

@@ -221,8 +221,8 @@ grep -q 'pull_request_target' "$RACINE/.github/workflows/deps.yml" && ok "deps.y
 garde_draft() {
   local types conditions
   types=$(grep -m1 '^    types:' "$RACINE/skills/ci-projet/modele-tests.yml") || return 1
-  conditions=$(grep -E '^[ -]*if:' "$1") || return 1
-  grep -qxF "  $2:" "$1" && ! grep -qxF "  $3:" "$1" && grep -qxF -- "$types" "$1" \
+  conditions=$(grep -E "^[ -]*[\"']?if[\"']? *:" "$1") || return 1
+  grep -qxF "  $2:" "$1" && ! grep -qE "^  [\"']?$3[\"']? *:" "$1" && grep -qxF -- "$types" "$1" \
     && ! grep -qvxF '    if: ${{ !github.event.pull_request.draft }}' <<<"$conditions"
 }
 # refuse_modifie <workflow> <attendu> <interdit> <script sed> : la copie modifiée est refusée
@@ -239,8 +239,12 @@ refuse_modifie tests.yml pull_request pull_request_target "s/^    runs-on:.*/&\n
   && ok "garde_draft refuse une autre condition" || ko "garde_draft autre condition"
 refuse_modifie tests.yml pull_request pull_request_target 's/^    steps:$/&\n      - if: always()\n        run: true/' \
   && ok "garde_draft refuse une étape conditionnelle" || ko "garde_draft étape conditionnelle"
+refuse_modifie tests.yml pull_request pull_request_target "s/^    runs-on:.*/&\n    \"if\" : false/" \
+  && ok "garde_draft refuse une condition entre guillemets ou espacée" || ko "garde_draft condition déguisée"
 refuse_modifie tests.yml pull_request pull_request_target '/^    types:/d' \
   && ok "garde_draft refuse sans ready_for_review" || ko "garde_draft sans ready_for_review"
+refuse_modifie tests.yml pull_request pull_request_target 's/^  pull_request:$/  pull_request_target: {}\n&/' \
+  && ok "garde_draft refuse un 2e événement PR écrit en ligne" || ko "garde_draft 2e événement en ligne"
 refuse_modifie tests.yml pull_request pull_request_target 's/^  pull_request:$/  pull_request_target:\n&/' \
   && refuse_modifie deps.yml pull_request_target pull_request 's/^  pull_request_target:$/  pull_request:\n&/' \
   && ok "garde_draft refuse deux événements PR" || ko "garde_draft deux événements PR"
