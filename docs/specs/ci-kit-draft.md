@@ -103,8 +103,8 @@ Ce commit seul fait échouer l'ancien cas `tests.yml : un seul type d'événemen
 ## Critères d'acceptation
 
 - [x] `tests.yml` et `deps.yml` portent la garde draft et `ready_for_review`, un seul événement PR chacun — test : `bash tests/test_manifestes.sh`, cas `tests.yml : garde draft seule, pull_request seul` et `deps.yml : garde draft seule, pull_request_target seul`
-- [x] (négatif) Une condition autre que la garde draft (job ou étape) est refusée — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse une autre condition` et `garde_draft refuse une étape conditionnelle`
-- [x] (négatif) Une ligne `types` sans `ready_for_review` ou un 2e événement PR est refusé — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse sans ready_for_review` et `garde_draft refuse deux événements PR`
+- [x] (négatif) Une condition autre que la garde draft (job ou étape) est refusée — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse une autre condition`, `garde_draft refuse une étape conditionnelle` et `garde_draft refuse une condition entre guillemets ou espacée`
+- [x] (négatif) Une ligne `types` sans `ready_for_review` ou un 2e événement PR est refusé — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse sans ready_for_review`, `garde_draft refuse deux événements PR` et `garde_draft refuse un 2e événement PR écrit en ligne`
 - [x] (non-régression) `deps.yml` reste en `pull_request_target` — test : `bash tests/test_manifestes.sh`, cas `deps.yml déclenche deps en pull_request_target`
 - [x] (non-régression) Les suites du kit passent, version et CHANGELOG d'accord — test : `bash tests/lance-suites.sh tests/test_*.sh`
 - [x] (non-régression) La CI générée par `ci-projet` est inchangée — test : `bash tests/test_ci_projet.sh`
