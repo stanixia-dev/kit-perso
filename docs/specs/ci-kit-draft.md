@@ -102,12 +102,12 @@ Ce commit seul fait échouer l'ancien cas `tests.yml : un seul type d'événemen
 
 ## Critères d'acceptation
 
-- [ ] `tests.yml` et `deps.yml` portent la garde draft et `ready_for_review`, un seul événement PR chacun — test : `bash tests/test_manifestes.sh`, cas `tests.yml : garde draft seule, pull_request seul` et `deps.yml : garde draft seule, pull_request_target seul`
-- [ ] (négatif) Une condition autre que la garde draft (job ou étape) est refusée — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse une autre condition` et `garde_draft refuse une étape conditionnelle`
-- [ ] (négatif) Une ligne `types` sans `ready_for_review` ou un 2e événement PR est refusé — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse sans ready_for_review` et `garde_draft refuse deux événements PR`
-- [ ] (non-régression) `deps.yml` reste en `pull_request_target` — test : `bash tests/test_manifestes.sh`, cas `deps.yml déclenche deps en pull_request_target`
-- [ ] (non-régression) Les suites du kit passent, version et CHANGELOG d'accord — test : `bash tests/lance-suites.sh tests/test_*.sh`
-- [ ] (non-régression) La CI générée par `ci-projet` est inchangée — test : `bash tests/test_ci_projet.sh`
+- [x] `tests.yml` et `deps.yml` portent la garde draft et `ready_for_review`, un seul événement PR chacun — test : `bash tests/test_manifestes.sh`, cas `tests.yml : garde draft seule, pull_request seul` et `deps.yml : garde draft seule, pull_request_target seul`
+- [x] (négatif) Une condition autre que la garde draft (job ou étape) est refusée — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse une autre condition` et `garde_draft refuse une étape conditionnelle`
+- [x] (négatif) Une ligne `types` sans `ready_for_review` ou un 2e événement PR est refusé — test : `bash tests/test_manifestes.sh`, cas `garde_draft refuse sans ready_for_review` et `garde_draft refuse deux événements PR`
+- [x] (non-régression) `deps.yml` reste en `pull_request_target` — test : `bash tests/test_manifestes.sh`, cas `deps.yml déclenche deps en pull_request_target`
+- [x] (non-régression) Les suites du kit passent, version et CHANGELOG d'accord — test : `bash tests/lance-suites.sh tests/test_*.sh`
+- [x] (non-régression) La CI générée par `ci-projet` est inchangée — test : `bash tests/test_ci_projet.sh`
 - [ ] Après fusion : un push sur une PR draft du kit donne `hooks` et `deps` « skipped » ; `gh pr ready` les lance sur le même commit ; un push sur `main` lance `hooks` — test : manuel (onglet Actions)
 - [ ] Après fusion : `/kit-perso:draft` ne signale plus « workflows sans saut des drafts » sur ce dépôt — test : manuel (sortie de `draft` sur la PR suivante)
 
@@ -127,6 +127,6 @@ bash tests/lance-suites.sh tests/test_*.sh
 - [x] L1 — Contrôle des workflows du kit par `garde_draft` (étapes 1-4)
   Fichiers : `tests/test_manifestes.sh`
   Fait quand : cas `garde_draft` positifs et négatifs verts — `bash tests/test_manifestes.sh`
-- [ ] L2 — Doc, CHANGELOG et version (étape 5)
+- [x] L2 — Doc, CHANGELOG et version (étape 5)
   Fichiers : `README.md`, `CHANGELOG.md`, `.claude-plugin/plugin.json`
   Fait quand : toutes les suites vertes — `bash tests/lance-suites.sh tests/test_*.sh`
