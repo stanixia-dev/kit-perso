@@ -1,6 +1,6 @@
 # CI du kit : sauter les PR draft
 
-Statut : en cours
+Statut : livrée
 Tickets : #68
 
 ## Objectif
@@ -108,8 +108,8 @@ Ce commit seul fait échouer l'ancien cas `tests.yml : un seul type d'événemen
 - [x] (non-régression) `deps.yml` reste en `pull_request_target` — test : `bash tests/test_manifestes.sh`, cas `deps.yml déclenche deps en pull_request_target`
 - [x] (non-régression) Les suites du kit passent, version et CHANGELOG d'accord — test : `bash tests/lance-suites.sh tests/test_*.sh`
 - [x] (non-régression) La CI générée par `ci-projet` est inchangée — test : `bash tests/test_ci_projet.sh`
-- [ ] Après fusion : un push sur une PR draft du kit donne `hooks` et `deps` « skipped » ; `gh pr ready` les lance sur le même commit ; un push sur `main` lance `hooks` — test : manuel (onglet Actions)
-- [ ] Après fusion : `/kit-perso:draft` ne signale plus « workflows sans saut des drafts » sur ce dépôt — test : manuel (sortie de `draft` sur la PR suivante)
+- [x] Après fusion : un push sur une PR draft du kit donne `hooks` et `deps` « skipped » ; `gh pr ready` les lance sur le même commit ; un push sur `main` lance `hooks` — test : manuel (onglet Actions)
+- [x] Après fusion : `/kit-perso:draft` ne signale plus « workflows sans saut des drafts » sur ce dépôt — test : manuel (sortie de `draft` sur la PR suivante)
 
 ## Tests
 
@@ -133,6 +133,6 @@ bash tests/lance-suites.sh tests/test_*.sh
 
 > Coupure PR
 
-- [ ] L3 — Validation manuelle après fusion (critères « Après fusion »)
+- [x] L3 — Validation manuelle après fusion (critères « Après fusion »)
   Fichiers : `docs/specs/ci-kit-draft.md` (cocher les critères manuels, `Statut : livrée`, `git mv` vers `docs/specs/archives/`)
   Fait quand : l'utilisateur confirme dans l'onglet Actions qu'un push sur une PR draft du kit donne `hooks` et `deps` « skipped », que `gh pr ready` les lance sur le même commit, et que `/kit-perso:draft` ne signale plus « workflows sans saut des drafts »
