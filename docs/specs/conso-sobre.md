@@ -122,7 +122,7 @@ claude plugin validate --strict .
 - [x] L2 — Alerte de contexte (étape 2) (parallèle)
   Fichiers : `hooks/alerte-contexte.py`, `tests/test_contexte.sh`
   Fait quand : cas « contexte : … » verts — `bash tests/test_contexte.sh`
-- [ ] L3 — Script de suivi CI (étape 3) (parallèle)
+- [x] L3 — Script de suivi CI (étape 3) (parallèle)
   Fichiers : `scripts/suivi-ci.py`, `tests/test_suivi_ci.sh`
   Fait quand : cas « suivi : … » verts — `bash tests/test_suivi_ci.sh`
 - [ ] L4 — Relecteur léger et règle de session (étape 4) (parallèle)
