@@ -1,6 +1,6 @@
 # Règles injectées aux agents du kit
 
-Seules les sections `## commun` et `## <agent>` sont injectées (hook `regles-agents.py`).
+Le hook `regles-agents.py` injecte les sections `## commun` et `## <agent>` aux agents, et la section `## session` à la session principale.
 
 ## commun
 
@@ -27,3 +27,11 @@ Seules les sections `## commun` et `## <agent>` sont injectées (hook `regles-ag
 ## relecteur
 
 - Si `CLAUDE.md` existe à la racine du dépôt, lis-le (conventions à faire respecter).
+
+## relecteur-leger
+
+- Si `CLAUDE.md` existe à la racine du dépôt, lis-le (conventions à faire respecter).
+
+## session
+
+- Relecture : la première relecture d'une branche se fait avec kit-perso:relecteur. Si son rapport « À corriger » ne relève qu'un seul problème, fais-le corriger puis revérifie avec kit-perso:relecteur-leger (brief : le problème, la ligne « Relu sur : » du relecteur, la ligne « Testé sur : » du codeur, le chemin de la spec) ; son OK sur le HEAD courant vaut relecture OK pour livrer. Plusieurs problèmes, ou « Relecture complète requise » : relance kit-perso:relecteur.

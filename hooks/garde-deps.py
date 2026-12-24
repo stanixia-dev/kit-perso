@@ -90,6 +90,8 @@ def parcours(s, ouvrants=("$(",), quotes=True, commentaires=True, backticks=Fals
             yield ("dq" if c == '"' and quotes else "c"), i, i + 1
             i += 1
 
+RECEVEUR_INTERPRETE = re.compile(r"(?<![\w.-])(python[\d.]*|node|ruby|perl|php|deno|bun)(?![\w.-])")
+
 def premier_heredoc(s, debut=0):
     """Match du premier `<<DELIM` (hors `<<<`) situé dans du code, pas dans une chaîne (sauf dans un $( … ))."""
     saut = 0
@@ -104,9 +106,10 @@ def premier_heredoc(s, debut=0):
             saut = i + 2
     return None
 
-def retire_heredocs(s):
+def retire_heredocs(s, interpretes=None):
     """(commande sans corps de heredoc, [(corps, reçu par un shell, délimiteur cité)]).
-    Un heredoc sans ligne délimiteur est laissé tel quel (donc analysé)."""
+    Un heredoc sans ligne délimiteur est laissé tel quel (donc analysé).
+    `interpretes` (liste) reçoit (corps, [interpréteurs cités dans l'entête]) pour les heredocs qu'ils reçoivent."""
     extras, debut = [], 0
     while True:
         m = premier_heredoc(s, debut)
@@ -130,6 +133,8 @@ def retire_heredocs(s):
             continue
         entete = s[s.rfind("\n", 0, m.start()) + 1:m.start()] + s[m.end():nl]
         extras.append((corps, bool(RECEVEUR_SHELL.search(entete)), cite))
+        if interpretes is not None and (noms := RECEVEUR_INTERPRETE.findall(entete)):
+            interpretes.append((corps, noms))
         s = s[:m.start()] + s[m.end():nl] + s[fin:]
         debut = m.start()
 
@@ -223,7 +228,8 @@ def motif(t):
     n = t.rstrip("/")
     return n.rsplit("/", 1)[-1] in (".claude", ".github") and n != ""
 
-# Exemption « lecture inline » : liste blanche stricte, python uniquement, forme `python -c "<code>"`.
+# Exemption « lecture » : liste blanche stricte, python uniquement, formes `python [options sûres] -c "<code>"`,
+# `python [options sûres] -m json.tool [options] [fichier]` et heredoc.
 # Tout doute (construction inconnue, autre interpréteur, autre forme) : on garde le comportement bloquant.
 IMPORTS_OK = r"(?:json|os|sys|re|tomllib)"
 IMPORT_STMT = re.compile(rf"\bimport\s+{IMPORTS_OK}(?:\s*,\s*{IMPORTS_OK})*[ \t]*(?=;|\n|$)")
@@ -233,9 +239,14 @@ INTERDIT = re.compile(
     r"|breakpoint|\bmode\s*=|\\|\bdel\b|\blambda\b|\bclass\b|\bdef\b|\bwith\b")
 OS_OK = re.compile(r"\bos\b(?!\s*\.\s*(?:path\s*\.|environ\b|getenv\b))")
 SYS_OK = re.compile(r"\bsys\b(?!\s*\.\s*(?:argv|stdin|exit|version|platform)\b)")
+# `with open(…) as f:` seul (parenthèses équilibrées) : `with a as f, open(…) as g:` ne correspond pas.
+WITH_OPEN = re.compile(r"\bwith[ \t]+open\(((?:[^()\n]|\((?:[^()\n]|\([^()\n]*\))*\))*)\)[ \t]+as[ \t]+\w+[ \t]*:")
+OPTIONS_SURES = {"-I", "-E", "-s", "-S", "-B", "-u", "-q"}
+JSON_TOOL_OPTS = {"--sort-keys", "--no-ensure-ascii", "--json-lines", "--tab", "--no-indent", "--compact"}
 OPEN_OK = re.compile(r"open\s*\(\s*(?:[^(),]|\([^()]*\))+?(?:,\s*['\"]rb?['\"]\s*)?\)")
 
 def code_lecture_seule(code):
+    code = WITH_OPEN.sub(r"open(\1);", code)  # l'`open` reste contrôlé par OPEN_OK
     # Non-ASCII : Python normalise les identifiants en NFKC (ｏｐｅｎ == open). `*` : dépaquetage qui cache le mode.
     if not code.isascii() or "*" in code or INTERDIT.search(code):
         return False
@@ -247,10 +258,39 @@ def code_lecture_seule(code):
             return False
     return True
 
+def json_tool_lecture(args):
+    """Vrai si les arguments de `json.tool` n'ont que des options connues et au plus un positionnel (le 2e est écrit)."""
+    i, positionnels = 0, 0
+    while i < len(args):
+        a = args[i]
+        if a == "--indent" and i + 1 < len(args) and args[i + 1].isdigit():
+            i += 1
+        elif a.startswith("-") and len(a) > 1:
+            if a not in JSON_TOOL_OPTS:
+                return False
+        else:
+            positionnels += 1
+        i += 1
+    return positionnels <= 1
+
 def lecture_inline(base, args):
-    """Vrai pour `python[3] -c "<code>"` (rien d'autre) dont le code passe la liste blanche de lecture seule."""
-    return bool(re.fullmatch(r"python[\d.]*", base)) and len(args) == 2 and args[0] == "-c" \
-        and code_lecture_seule(args[1])
+    """Vrai pour `python [options sûres] -c "<code>"` en lecture seule, ou `-m json.tool` sans fichier de sortie."""
+    if not re.fullmatch(r"python[\d.]*", base):
+        return False
+    i = 0
+    while i < len(args) and args[i] in OPTIONS_SURES:
+        i += 1
+    reste = args[i:]
+    if reste[:2] == ["-m", "json.tool"]:
+        return json_tool_lecture(reste[2:])
+    return len(reste) == 2 and reste[0] == "-c" and code_lecture_seule(reste[1])
+
+def ecriture_heredoc(corps, noms):
+    """Le motif protégé cité par un heredoc reçu par un interpréteur, sauf python en lecture seule, sinon None."""
+    cible = next((m for m in MOTIFS if m in developpe(corps)), None)
+    if not cible or (all(n.startswith("python") for n in noms) and code_lecture_seule(corps)):
+        return None
+    return f"{cible} cité dans un heredoc {noms[0]}"
 
 def sous_commande_git(args):
     i = 0
@@ -337,7 +377,8 @@ def ecriture_protegee(toks):
     elif base in ("awk", "gawk"):
         ecrit = "inplace" in args or any(a.startswith("-i") and "inplace" in a for a in args)
     elif base == "find":
-        ecrit = any(a in ("-delete", "-exec", "-execdir", "-ok", "-okdir") for a in args)
+        ecrit = any(a in ("-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls")
+                    for a in args)
     else:
         ecrit = base in ECRIVAINS or bool(INTERPRETES.fullmatch(base))
         if ecrit and base not in ECRIVAINS and lecture_inline(base, args):
@@ -433,7 +474,9 @@ def analyse(cmd, prof=0, ecritures=None):
             raise Illisible("imbrication trop profonde")
         return []
     out = []
-    cmd, heredocs = retire_heredocs(cmd)
+    interpretes = []
+    cmd, heredocs = retire_heredocs(cmd, interpretes)
+    ecritures += [c for corps, noms in interpretes if (c := ecriture_heredoc(corps, noms))]
     cmd = sans_commentaires(cmd)
     try:
         corps = substitutions(cmd)
@@ -561,10 +604,12 @@ def exceptions_du_depot(cwd):
 
 ECRITURE_FICHIER = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
-def refuse_protege(chemin):
+AIDE_LECTURE = 'Lecture seule admise : cat, jq, python3 -m json.tool <fichier>, python3 [-I] -c "<code>" sans écriture.'
+
+def refuse_protege(chemin, aide=""):
     print(f"⛔ Bloqué par garde-deps : écriture vers un chemin protégé ({chemin}) : réglages Claude, hooks, plugins, "
-          "workflows CI, .garde-deps-exceptions et .garde-secret-exceptions.\nDemande à l'utilisateur de faire cette modification lui-même.",
-          file=sys.stderr)
+          "workflows CI, .garde-deps-exceptions et .garde-secret-exceptions.\nDemande à l'utilisateur de faire cette modification lui-même."
+          + (f"\n{aide}" if aide else ""), file=sys.stderr)
     sys.exit(2)
 
 def main():
@@ -584,7 +629,7 @@ def main():
               "sans imbrication) ou demande à l'utilisateur d'ajouter lui-même le paquet.", file=sys.stderr)
         sys.exit(2)
     if ecritures:
-        refuse_protege(ecritures[0])
+        refuse_protege(ecritures[0], AIDE_LECTURE)
     if not pqs:
         sys.exit(0)
     exceptions, avert = exceptions_du_depot(data.get("cwd"))

@@ -30,7 +30,11 @@ specs|opus|high|Read, Grep, Glob, Write, Bash|
 codeur|sonnet|medium|Read, Grep, Glob, Edit, Write, Bash|
 relecteur|opus|high|Read, Grep, Glob, Bash|
 explorateur|haiku|low|Read, Grep, Glob, Bash|20
+relecteur-leger|sonnet|medium|Read, Grep, Glob, Bash|15
 FIN
+[ "$(champ relecteur-leger name)" = relecteur-leger ] \
+  && [ "$(champ relecteur-leger description)" = "Revérifie un correctif unique après une relecture complète du relecteur qui n'a relevé qu'un problème. Lecture seule. Ne remplace pas la première relecture." ] \
+  && ok "frontmatter : nom et description relecteur-leger" || ko "frontmatter : nom et description relecteur-leger"
 
 # regles
 REGLES="$RACINE/hooks/regles-agents.py"
@@ -57,6 +61,30 @@ repli="$HOME/.claude/plugins/data/kit-perso"
 c=$(env -u CLAUDE_PLUGIN_DATA bash -c 'printf "{\"agent_type\":\"codeur\"}" | python3 "$1"' _ "$REGLES" | contexte)
 [ "$repli" = "$CLAUDE_PLUGIN_DATA" ] && grep -q 'LOCALE-CODEUR' <<<"$c" && ok "regles : repli sans CLAUDE_PLUGIN_DATA" || ko "regles : repli sans CLAUDE_PLUGIN_DATA"
 rm "$CLAUDE_PLUGIN_DATA/regles-locales.md"
+session() { # $1 = hook à lancer ; stderr dans $TMP/err
+  echo '{"hook_event_name":"SessionStart","source":"startup"}' | python3 "$1" 2>"$TMP/err"
+}
+contexte_session() {
+  python3 -c 'import json,sys; h=json.load(sys.stdin)["hookSpecificOutput"]; assert h["hookEventName"]=="SessionStart"; c=h["additionalContext"]; assert c.startswith("Règles de l\x27utilisateur (kit-perso) :\n"); print(c)' 2>/dev/null
+}
+c=$(session "$REGLES" | contexte_session)
+grep -q 'kit-perso:relecteur-leger' <<<"$c" && grep -q 'Relu sur' <<<"$c" && ! grep -q 'garde-secret' <<<"$c" && [ ! -s "$TMP/err" ] \
+  && ok "regles : session" || ko "regles : session"
+printf '## commun\nLOCALE-COMMUNE\n\n## session\nLOCALE-SESSION\n' > "$CLAUDE_PLUGIN_DATA/regles-locales.md"
+c=$(session "$REGLES" | contexte_session)
+grep -q 'kit-perso:relecteur-leger' <<<"$c" && grep -q 'LOCALE-SESSION' <<<"$c" && ! grep -q 'LOCALE-COMMUNE' <<<"$c" \
+  && ok "regles : session locale" || ko "regles : session locale"
+printf '## relecteur-leger\nLOCALE-LEGER\n' > "$CLAUDE_PLUGIN_DATA/regles-locales.md"
+for t in kit-perso:relecteur-leger relecteur-leger; do
+  c=$(regles "$t" | contexte)
+  grep -q 'garde-secret' <<<"$c" && grep -q 'conventions à faire respecter' <<<"$c" && grep -q 'LOCALE-LEGER' <<<"$c" \
+    && ! grep -q 'attribution' <<<"$c" && ok "regles : relecteur-leger $t" || ko "regles : relecteur-leger $t"
+done
+rm "$CLAUDE_PLUGIN_DATA/regles-locales.md"
+mkdir -p "$TMP/sans-session"; cp "$REGLES" "$TMP/sans-session/"
+printf '## commun\nCOMMUN\n' > "$TMP/sans-session/regles-agents.md"
+out=$(session "$TMP/sans-session/regles-agents.py"); rc=$?
+[ "$rc" = 0 ] && [ -z "$out" ] && [ ! -s "$TMP/err" ] && ok "regles : session absente" || ko "regles : session absente"
 for t in general-purpose autre:codeur; do
   out=$(regles "$t"); rc=$?
   [ "$rc" = 0 ] && [ -z "$out" ] && [ -f "$REGLES" ] && ok "regles : agent étranger $t" || ko "regles : agent étranger $t"
@@ -134,10 +162,12 @@ declare_hook() { # $1 = événement, $2 = script
 declare_hook SubagentStart regles-agents.py && ok "hooks.json : SubagentStart" || ko "hooks.json : SubagentStart"
 declare_hook SubagentStop arbre-propre.py && ok "hooks.json : SubagentStop" || ko "hooks.json : SubagentStop"
 declare_hook SessionStart alerte-disque.py && ok "hooks.json : SessionStart" || ko "hooks.json : SessionStart"
+declare_hook SessionStart regles-agents.py && ok "hooks.json : SessionStart règles" || ko "hooks.json : SessionStart règles"
+declare_hook Stop alerte-contexte.py && ok "hooks.json : Stop" || ko "hooks.json : Stop"
 
 # rapport des agents (#62)
 consigne() { grep -qF -- "$2" "$RACINE/agents/$1.md"; } # $1 = agent, $2 = texte exact
-for a in codeur relecteur; do
+for a in codeur relecteur relecteur-leger; do
   consigne "$a" 'tâches lancées en arrière-plan' && consigne "$a" 'TaskStop' && consigne "$a" '`Arrière-plan : aucun`' \
     && ok "rapport : arrière-plan $a" || ko "rapport : arrière-plan $a"
 done
@@ -148,10 +178,21 @@ consigne codeur '`Testé sur : <sha court>`' && consigne codeur 'git rev-parse -
 consigne relecteur '`Testé sur : <sha court>`' && consigne relecteur 'tests non relancés sur' \
   && ok "rapport : SHA testé relecteur" || ko "rapport : SHA testé relecteur"
 
+# relecture légère
+consigne relecteur '`Relu sur : <sha court>`' && consigne relecteur 'git rev-parse --short HEAD' \
+  && ok "rapport : relu sur relecteur" || ko "rapport : relu sur relecteur"
+consigne relecteur-leger '`Relu sur : <sha court de HEAD>`' && consigne relecteur-leger '`Testé sur : <sha court>`' \
+  && consigne relecteur-leger 'Relecture complète requise' && consigne relecteur-leger 'git merge-base --is-ancestor' \
+  && ok "rapport : relu sur relecteur-leger" || ko "rapport : relu sur relecteur-leger"
+
 # doc
 V=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$RACINE/.claude-plugin/plugin.json")
-[ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " \
+[ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " && grep -q '^## 3\.18\.0 — ' "$RACINE/CHANGELOG.md" \
   && ok "doc : version" || ko "doc : version"
-grep -q '^## Agents sobres' "$RACINE/README.md" && grep -q 'KIT_PERSO_SEUIL_DISQUE' "$RACINE/README.md" && ok "doc : README" || ko "doc : README"
+R="$RACINE/README.md"
+grep -q '^## Agents sobres' "$R" && grep -q 'KIT_PERSO_SEUIL_DISQUE' "$R" && grep -q 'KIT_PERSO_SEUIL_CONTEXTE' "$R" \
+  && grep -q '^| relecteur-leger |' "$R" && grep -qF 'suivi-ci.py' "$R" && ok "doc : README" || ko "doc : README"
+L="$RACINE/skills/livrer/SKILL.md"
+grep -qF 'suivi-ci.py' "$L" && grep -qF 'relecteur-leger' "$L" && ! grep -qF 'sleep 20' "$L" && ok "doc : livrer" || ko "doc : livrer"
 
 exit $((ECHECS > 0))

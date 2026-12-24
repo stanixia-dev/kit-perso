@@ -20,7 +20,8 @@ ko() { echo "ECHEC $1"; ECHECS=$((ECHECS + 1)); }
 read -r _ BUDGET_CPU < <(python3 scripts/budget-cpu.py --taches 1) || BUDGET_CPU=1
 KIT_PERSO_BUDGET_CPU=$((BUDGET_CPU > 1 ? BUDGET_CPU - 1 : 1)) bash tests/lance-suites.sh \
   tests/test_manifestes.sh tests/test_secrets.sh tests/test_runtime.sh tests/test_ci_projet.sh \
-  tests/test_archiver_memoire.sh tests/test_contre_test.sh tests/test_agents.sh tests/test_perf.sh >"$SORTIE_SUITES" 2>&1 &
+  tests/test_archiver_memoire.sh tests/test_contre_test.sh tests/test_agents.sh tests/test_perf.sh \
+  tests/test_contexte.sh tests/test_suivi_ci.sh >"$SORTIE_SUITES" 2>&1 &
 PID_SUITES=$!
 
 code_garde() { # $1 = commande
@@ -374,6 +375,35 @@ done
   && ok "garde-deps avertit si injoignable" || ko "garde-deps injoignable"
 [ "$(code_deps 'npm i depublie')" = 0 ] && sortie_deps 'npm i depublie' | grep -q 'vérification impossible' \
   && ok "garde-deps avertit sur une réponse de registre mal formée" || ko "garde-deps réponse mal formée"
+
+# garde-deps : lectures admises (formes sûres de python, `with open`, json.tool)
+H=$'\nE'
+for c in "python3 -I -c \"import json; print(json.load(open('/home/u/.claude/settings.json')))\"" \
+         'python3 -m json.tool ~/.claude/settings.json' 'python3 -m json.tool --sort-keys --indent 2 ~/.claude/settings.json' \
+         "python3 -c \"import json"$'\n'"with open('/home/u/.claude/settings.json') as f:"$'\n'"    print(json.load(f))\"" \
+         'jq .env ~/.claude/settings.json' 'sed -n 1,5p ~/.claude/settings.json' "python3 - <<'E'"$'\nprint(1)'"$H" \
+         "python3 - <<'E'"$'\nimport json\nprint(json.load(open(\'/home/u/.claude/settings.json\')))'"$H"; do
+  [ "$(code_deps "$c")" = 0 ] && [ -z "$(sortie_deps "$c")" ] && ok "garde-deps laisse passer $c" || ko "garde-deps $c"
+done
+# garde-deps : écritures par heredoc d'interpréteur et par `find`, et formes qui débordent des lectures admises
+for c in "python3 - <<'E'"$'\nopen(\'/home/u/.claude/settings.json\',\'w\').write(\'\')'"$H" \
+         "python3 <<'E'"$'\nimport os\nos.remove(os.path.expanduser(\'~/.claude/settings.json\'))'"$H" \
+         "node <<'E'"$'\nrequire(\'fs\').writeFileSync(\'/home/u/.claude/settings.json\',\'x\')'"$H" \
+         "cat <<'E' | python3"$'\nopen(\'/home/u/.claude/settings.json\',\'w\')'"$H" \
+         "node <<'E'"$'\nopen(\'/home/u/.claude/settings.json\')'"$H" \
+         'find . -fprint ~/.claude/settings.json' 'find . -fprint0 ~/.claude/settings.json' \
+         'find . -fls .garde-deps-exceptions' 'find . -fprintf .github/workflows/t.yml x' \
+         'python3 -m json.tool a.json ~/.claude/settings.json' \
+         'python3 -m json.tool --indent 2 a.json ~/.claude/settings.json' \
+         "python3 -X importtime -c \"open('/home/u/.claude/settings.json')\"" \
+         "python3 -I -c \"open('/home/u/.claude/settings.json','w')\"" \
+         "python3 -c \"with open('/home/u/.claude/settings.json','w') as f: f.write('x')\"" \
+         "python3 -c \"with open(a) as f, open('/home/u/.claude/hooks/x','w') as g: pass\"" \
+         'cp ~/.claude/settings.json /tmp/s.json' 'tar czf /tmp/h.tgz ~/.claude/hooks' 'find ~/.claude/plugins -exec cat {} +'; do
+  [ "$(code_deps "$c")" = 2 ] && ok "garde-deps bloque $c" || ko "garde-deps $c"
+done
+erreur_deps 'cp a ~/.claude/settings.json' | grep -q 'json\.tool' \
+  && ok "garde-deps : aide à la lecture" || ko "garde-deps aide à la lecture"
 
 wait "$PID_SUITES"; code_suites=$?
 cat "$SORTIE_SUITES"

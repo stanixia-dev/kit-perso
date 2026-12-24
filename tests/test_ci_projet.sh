@@ -145,10 +145,9 @@ Dr="$RACINE/skills/draft/SKILL.md"
   && grep -qF '`gh pr create --draft`' "$Dr" && ! grep -qF 'gh pr ready' "$Dr" && grep -qF 'gh pr view --json number,isDraft,state' "$Dr" \
   && grep -q 'PR déjà prête' "$Dr" && grep -q 'nouvelle branche nécessaire' "$Dr" && grep -qF 'ne réessaie pas sans `--draft`' "$Dr" \
   && grep -qF 'git grep -q ready_for_review origin/main' "$Dr" && ok "draft : draft et refus" || ko "draft : draft et refus"
-FILTRE='select(.createdAt >= "<T0>" and .conclusion != "skipped")'
 grep -qF 'gh pr ready <n>' "$L" && grep -qF 'gh pr edit <n> --body-file' "$L" && grep -qF 'T0=$(date -u +%Y-%m-%dT%H:%M:%SZ)' "$L" \
-  && [ "$(grep -oF "$FILTRE" "$L" | wc -l)" -ge 3 ] && ! grep -F 'gh run list --branch' "$L" | grep -vqF "$FILTRE" \
-  && ok "livrer : gh pr ready et boucle filtrée" || ko "livrer : gh pr ready et boucle filtrée"
+  && grep -qF 'python3 "$K" <T0>' "$L" && grep -qF 'run_in_background' "$L" && ! grep -qF 'gh run list --branch' "$L" \
+  && ok "livrer : gh pr ready et suivi par script" || ko "livrer : gh pr ready et suivi par script"
 
 # concurrency : dans tests seulement (le dossier $O a été vidé du fichier tests plus haut : régénération)
 python3 "$G" --depot "$TMP/tout" --ref $SHA --sortie "$O" >/dev/null 2>&1
