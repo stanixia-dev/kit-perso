@@ -1,6 +1,6 @@
 # CI rapide générée par ci-projet
 
-Statut : en cours
+Statut : livrée
 Tickets : #47
 
 ## Objectif
@@ -118,7 +118,7 @@ Noms de cas = libellés `ok` de `bash tests/test_ci_projet.sh`.
 - [x] (L5, négatif, non-régression) `--sans-tests` avec un `.kit-perso-ci` valide `runs-on self-hosted …` : config non lue, `deps` sur `ubuntu-24.04`, sortie 0 — test : `bash tests/test_ci_projet.sh` (sans tests : deps sur ubuntu-24.04 malgré runs-on)
 - [x] (L5, négatif, non-régression) Label invalide dans `runs-on` : sortie 2, ni `kit-perso-deps.yml` ni `kit-perso-tests.yml` écrits — test : `bash tests/test_ci_projet.sh` (refus .kit-perso-ci : label invalide)
 - [x] (L5) README : la phrase « `deps` reste sur `ubuntu-24.04` » a disparu ; la puce sur `deps` auto-hébergé cite `persist-credentials: false`, « dépôt privé » et « fork » — test : `bash tests/test_ci_projet.sh` (README : deps suit runs-on)
-- [ ] Sur un projet réel, après copie par l'utilisateur : une PR qui ne touche que les chemins `node` affiche `rust` sauté et `resume` vert ; deux pushs rapprochés annulent la 1re exécution ; `deps` tourne sur le runner auto-hébergé (nom du runner dans l'étape « Set up job » du job `deps`) — test : manuel (onglet Checks de la PR)
+- [x] Sur un projet réel, après copie par l'utilisateur : une PR qui ne touche que les chemins `node` affiche `rust` sauté et `resume` vert ; deux pushs rapprochés annulent la 1re exécution ; `deps` tourne sur le runner auto-hébergé (nom du runner dans l'étape « Set up job » du job `deps`) — test : manuel (onglet Checks de la PR)
 
 ## Tests
 
@@ -153,6 +153,6 @@ bash tests/test_hooks.sh
 
 > Coupure PR
 
-- [ ] L4 — Validation manuelle sur un projet réel, après fusion de L5 (critère d'acceptation manuel)
+- [x] L4 — Validation manuelle sur un projet réel, après fusion de L5 (critère d'acceptation manuel)
   Fichiers : `docs/specs/ci-rapide.md` (cocher le critère manuel, `Statut : livrée`, `git mv` vers `docs/specs/archives/`)
   Fait quand : l'utilisateur confirme dans l'onglet Checks d'une PR du projet que `rust` est sauté, `resume` vert, qu'un 2e push annule la 1re exécution et que `deps` a tourné sur le runner auto-hébergé
