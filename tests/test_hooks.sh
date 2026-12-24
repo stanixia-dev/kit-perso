@@ -20,7 +20,8 @@ ko() { echo "ECHEC $1"; ECHECS=$((ECHECS + 1)); }
 read -r _ BUDGET_CPU < <(python3 scripts/budget-cpu.py --taches 1) || BUDGET_CPU=1
 KIT_PERSO_BUDGET_CPU=$((BUDGET_CPU > 1 ? BUDGET_CPU - 1 : 1)) bash tests/lance-suites.sh \
   tests/test_manifestes.sh tests/test_secrets.sh tests/test_runtime.sh tests/test_ci_projet.sh \
-  tests/test_archiver_memoire.sh tests/test_contre_test.sh tests/test_agents.sh tests/test_perf.sh >"$SORTIE_SUITES" 2>&1 &
+  tests/test_archiver_memoire.sh tests/test_contre_test.sh tests/test_agents.sh tests/test_perf.sh \
+  tests/test_contexte.sh tests/test_suivi_ci.sh >"$SORTIE_SUITES" 2>&1 &
 PID_SUITES=$!
 
 code_garde() { # $1 = commande

@@ -162,6 +162,8 @@ declare_hook() { # $1 = événement, $2 = script
 declare_hook SubagentStart regles-agents.py && ok "hooks.json : SubagentStart" || ko "hooks.json : SubagentStart"
 declare_hook SubagentStop arbre-propre.py && ok "hooks.json : SubagentStop" || ko "hooks.json : SubagentStop"
 declare_hook SessionStart alerte-disque.py && ok "hooks.json : SessionStart" || ko "hooks.json : SessionStart"
+declare_hook SessionStart regles-agents.py && ok "hooks.json : SessionStart règles" || ko "hooks.json : SessionStart règles"
+declare_hook Stop alerte-contexte.py && ok "hooks.json : Stop" || ko "hooks.json : Stop"
 
 # rapport des agents (#62)
 consigne() { grep -qF -- "$2" "$RACINE/agents/$1.md"; } # $1 = agent, $2 = texte exact
@@ -185,8 +187,12 @@ consigne relecteur-leger '`Relu sur : <sha court de HEAD>`' && consigne relecteu
 
 # doc
 V=$(sed -n 's/.*"version": "\([0-9.]*\)".*/\1/p' "$RACINE/.claude-plugin/plugin.json")
-[ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " \
+[ -n "$V" ] && grep -m1 '^## ' "$RACINE/CHANGELOG.md" | grep -qF "## $V — " && grep -q '^## 3\.18\.0 — ' "$RACINE/CHANGELOG.md" \
   && ok "doc : version" || ko "doc : version"
-grep -q '^## Agents sobres' "$RACINE/README.md" && grep -q 'KIT_PERSO_SEUIL_DISQUE' "$RACINE/README.md" && ok "doc : README" || ko "doc : README"
+R="$RACINE/README.md"
+grep -q '^## Agents sobres' "$R" && grep -q 'KIT_PERSO_SEUIL_DISQUE' "$R" && grep -q 'KIT_PERSO_SEUIL_CONTEXTE' "$R" \
+  && grep -q '^| relecteur-leger |' "$R" && grep -qF 'suivi-ci.py' "$R" && ok "doc : README" || ko "doc : README"
+L="$RACINE/skills/livrer/SKILL.md"
+grep -qF 'suivi-ci.py' "$L" && grep -qF 'relecteur-leger' "$L" && ! grep -qF 'sleep 20' "$L" && ok "doc : livrer" || ko "doc : livrer"
 
 exit $((ECHECS > 0))

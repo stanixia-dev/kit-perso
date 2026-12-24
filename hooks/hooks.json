@@ -13,10 +13,12 @@
     ],
     "Stop": [
       {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/verifie-manifestes.py\" --hook stop", "timeout": 30}]},
-      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/garde-secret.py\" --hook stop", "timeout": 30}]}
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/garde-secret.py\" --hook stop", "timeout": 30}]},
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/alerte-contexte.py\"", "timeout": 10}]}
     ],
     "SessionStart": [
-      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/alerte-disque.py\"", "timeout": 10}]}
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/alerte-disque.py\"", "timeout": 10}]},
+      {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/regles-agents.py\"", "timeout": 10}]}
     ],
     "SubagentStart": [
       {"hooks": [{"type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/regles-agents.py\"", "timeout": 10}]}

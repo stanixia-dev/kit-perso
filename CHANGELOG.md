@@ -1,5 +1,12 @@
 # Changelog
 
+## 3.18.0 — 2026-12-24
+
+- Alerte de contexte : au `Stop`, `hooks/alerte-contexte.py` signale un contexte au-dessus de 100 000 tokens (`KIT_PERSO_SEUIL_CONTEXTE`), puis tous les 50 000.
+- Agent `relecteur-leger` pour revérifier un correctif unique ; le relecteur ajoute `Relu sur : <sha>` ; la règle de relecture est donnée à la session principale au `SessionStart` ; `livrer` admet son OK.
+- `livrer` suit la CI avec `scripts/suivi-ci.py` (un appel en arrière-plan, résumé court) au lieu d'une boucle shell.
+- `garde-deps` : lectures de chemins protégés admises (`python3 -I -c`, `python3 -m json.tool`, `with open(…) as f`) ; désormais refusés : heredoc vers un interpréteur qui cite un chemin protégé (hors Python en lecture seule), `find -fprint`, `-fprint0`, `-fprintf`, `-fls` vers un chemin protégé.
+
 ## 3.17.2 — 2026-12-24
 
 - CI du kit : `tests.yml` et `deps.yml` sautent les PR draft et se lancent au passage en prête (`ready_for_review`) ; la garde draft est la seule condition admise dans ces workflows (#68).

@@ -1,6 +1,6 @@
 # kit-perso
 
-Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque) et les skills (draft, livrer, lots-paralleles, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
+Plugin Claude Code personnel de stanixia-dev, qui sert aussi de marketplace. Il regroupe les agents (specs, codeur, relecteur, relecteur-leger, explorateur), les hooks (garde-git, garde-deps, verifie-manifestes, garde-secret, verifie-runtime, rappel-clear, regles-agents, arbre-propre, alerte-disque, alerte-contexte) et les skills (draft, livrer, lots-paralleles, ticket, ci-projet, archiver-memoire) à installer une fois pour tous les projets, au lieu de les recopier dans chaque `~/.claude`.
 
 ## Installation
 
@@ -17,7 +17,7 @@ Ou en deux temps dans une session :
 /plugin install kit-perso@kit-perso
 ```
 
-Vérification : `claude plugin details kit-perso@kit-perso` liste 4 agents, 6 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:draft`, `/kit-perso:livrer`, `/kit-perso:lots-paralleles`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
+Vérification : `claude plugin details kit-perso@kit-perso` liste 5 agents, 6 skills, des hooks sur 7 types d'événements (PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStart, SubagentStop, SessionStart). Les agents s'appellent `kit-perso:codeur`, etc. ; les skills `/kit-perso:draft`, `/kit-perso:livrer`, `/kit-perso:lots-paralleles`, `/kit-perso:ticket`, `/kit-perso:ci-projet` et `/kit-perso:archiver-memoire`.
 
 ## Mise à jour
 
@@ -63,7 +63,7 @@ Le run échoue sans rien créer si la version n'est pas au format `X.Y.Z`, si sa
 La PR d'une branche `claude/<sujet>` est ouverte en draft dès son premier commit, pour suivre l'avancement sur GitHub et sauvegarder le travail sans occuper le runner.
 
 1. `/kit-perso:draft`, après chaque commit (spec, lot) : pousse la branche et ouvre la PR en draft si elle n'existe pas. Pas de relecture, pas de CI ; `garde-secret` scanne avant chaque push.
-2. `/kit-perso:livrer`, après relecture OK : pousse, complète le corps, passe la PR en prête (`gh pr ready`), ce qui lance la CI, et la suit.
+2. `/kit-perso:livrer`, après relecture OK : pousse, complète le corps, passe la PR en prête (`gh pr ready`), ce qui lance la CI, et la suit avec `scripts/suivi-ci.py` (un seul appel en arrière-plan, résumé de 25 lignes au plus).
 3. L'utilisateur fusionne.
 
 Une fois la PR prête, tout push lance la CI : il passe par `livrer` (nouvelle relecture OK), et `draft` refuse de pousser. Si le plan du dépôt n'offre pas les PR draft, `draft` pousse la branche sans PR et `livrer` l'ouvrira.
@@ -77,6 +77,8 @@ Une fois la PR prête, tout push lance la CI : il passe par `livrer` (nouvelle r
 ## Contrôle des dépendances
 
 Règles appliquées à chaque paquet ajouté ou modifié (cargo, npm/pnpm/yarn, pip/uv/poetry) : bloque une licence non permissive (hors MIT, Apache-2.0, BSD, ISC, Zlib, 0BSD, Unlicense, CC0-1.0, OFL-1.1), une faille OSV connue, un paquet déprécié ou yanked, une dernière publication de plus de 2 ans. Avertit pour MPL/LGPL, les avis RustSec informatifs et les registres injoignables.
+Les lectures de chemins protégés restent admises (`cat`, `jq`, `python3 -m json.tool <fichier>`, `python3 [-I] -c "<code>"` sans écriture) ; un heredoc envoyé à un interpréteur qui cite un chemin protégé n'est admis que pour Python en lecture seule.
+
 Un paquet refusé, c'est l'utilisateur qui l'ajoute lui-même s'il l'accepte. Le relecteur lance `hooks/verifie-manifestes.py --base main` sur le diff.
 
 Trois couches, de la plus rapide à la plus sûre :
@@ -272,8 +274,13 @@ Chaque agent ne charge que ce dont il a besoin : sans le CLAUDE.md global (`omit
 | codeur | sonnet / medium | Read, Grep, Glob, Edit, Write, Bash | — | commun + codeur |
 | relecteur | opus / high | Read, Grep, Glob, Bash | — | commun + relecteur |
 | explorateur | haiku / low | Read, Grep, Glob, Bash | 20 | commun |
+| relecteur-leger | sonnet / medium | Read, Grep, Glob, Bash | 15 | commun + relecteur-leger |
 
-**Règles injectées** : faute de CLAUDE.md global, le hook `SubagentStart` (`hooks/regles-agents.py`) donne à chaque agent du kit les sections `## commun` et `## <agent>` de `hooks/regles-agents.md`, puis celles de `$CLAUDE_PLUGIN_DATA/regles-locales.md` (repli `~/.claude/plugins/data/kit-perso/`). Ce second fichier, facultatif, est créé par l'utilisateur pour les règles propres à sa machine ; son dossier est protégé contre l'agent. Les autres agents ne reçoivent rien ; toute erreur laisse l'agent démarrer sans règles (message sur stderr).
+**Règles injectées** : faute de CLAUDE.md global, le hook `SubagentStart` (`hooks/regles-agents.py`) donne à chaque agent du kit les sections `## commun` et `## <agent>` de `hooks/regles-agents.md`, puis celles de `$CLAUDE_PLUGIN_DATA/regles-locales.md` (repli `~/.claude/plugins/data/kit-perso/`). Ce second fichier, facultatif, est créé par l'utilisateur pour les règles propres à sa machine ; son dossier est protégé contre l'agent. Les autres agents ne reçoivent rien ; toute erreur laisse l'agent démarrer sans règles (message sur stderr). Au `SessionStart`, le même hook donne à la session principale les sections `## session` de ces deux fichiers.
+
+**Relecture légère** : la première relecture d'une branche se fait avec `kit-perso:relecteur`. Si son rapport « À corriger » ne relève qu'un seul problème, `kit-perso:relecteur-leger` revérifie le correctif ; son OK sur le HEAD courant vaut relecture OK pour `livrer`. Plusieurs problèmes, ou « Relecture complète requise » : retour au relecteur complet.
+
+**Alerte contexte** : à la fin d'une réponse (`Stop`), `hooks/alerte-contexte.py` avertit quand le contexte de la session principale dépasse 100 000 tokens et propose `/compact` ou `/clear`, puis de nouveau tous les 50 000 tokens ; jamais bloquant. Le seuil se règle avec `KIT_PERSO_SEUIL_CONTEXTE` (entier > 0, en tokens) dans le bloc `env` de `settings.json` ; une valeur invalide est signalée sur stderr et 100000 s'applique.
 
 **Arbre propre** : quand le codeur s'arrête avec un arbre git sale (fichiers modifiés, ou non suivis et non ignorés), `hooks/arbre-propre.py` (`SubagentStop`) le relance une seule fois, avec au plus 10 chemins : commiter le travail vert, ou laisser l'état rouge tel quel et le citer au rapport. Silencieux pour les autres agents, hors dépôt ou si git échoue.
 

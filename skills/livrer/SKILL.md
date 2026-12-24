@@ -1,12 +1,12 @@
 ---
 name: livrer
-description: Pousse la branche claude/<sujet> courante, passe sa PR draft en prête (ou l'ouvre) avec un corps structuré, puis suit la CI. À utiliser seulement quand le relecteur a rendu OK sur le HEAD courant (pas après un correctif non relu) ; l'orchestrateur la lance alors de lui-même.
+description: Pousse la branche claude/<sujet> courante, passe sa PR draft en prête (ou l'ouvre) avec un corps structuré, puis suit la CI. À utiliser seulement quand le relecteur (ou relecteur-leger pour un correctif unique) a rendu OK sur le HEAD courant (pas après un correctif non relu) ; l'orchestrateur la lance alors de lui-même.
 argument-hint: "[chemin de la spec]"
 ---
 
 Livre la branche courante : $ARGUMENTS (chemin de la spec, facultatif).
 
-1. Invoquée sans demande de l'utilisateur et sans relecture OK du HEAD courant : arrête-toi et dis-le. Refuse aussi si `git branch --show-current` ne commence pas par `claude/` ou si `git status --porcelain` n'est pas vide. Explique pourquoi et arrête-toi.
+1. Invoquée sans demande de l'utilisateur et sans relecture OK du HEAD courant : arrête-toi et dis-le. « Relecture OK du HEAD courant » : rapport `OK` de `relecteur`, ou de `relecteur-leger` après une relecture complète qui ne relevait qu'un seul problème. Refuse aussi si `git branch --show-current` ne commence pas par `claude/` ou si `git status --porcelain` n'est pas vide. Explique pourquoi et arrête-toi.
 2. Lance les tests/lint du projet ; s'ils échouent, arrête-toi et dis-le.
 3. Banc exigé : lance `python3 "$S" --exige --base main`, où `S=$(ls ~/.claude/plugins/cache/kit-perso/kit-perso/*/hooks/garde-secret.py 2>/dev/null | sort -V | tail -1)` (dans le dépôt kit-perso : `hooks/garde-secret.py`).
    - `aucun banc exigé` (ou script introuvable) : pas de section Banc dans la PR.
@@ -44,20 +44,20 @@ Livre la branche courante : $ARGUMENTS (chemin de la spec, facultatif).
    - Aucune PR ouverte : `gh pr create` (non draft) avec ce titre et ce corps.
    - PR draft : écris le corps dans un fichier hors du dépôt, `gh pr edit <n> --body-file <fichier>`, puis `gh pr ready <n>`.
    - PR déjà prête : `gh pr edit <n> --body-file <fichier>` seul.
-8. Suis la CI via l'API REST (pas la commande `gh pr checks` en mode suivi, incompatible avec un jeton à droits fins) et sans `sleep` long au premier plan. Lance la boucle en arrière-plan (`run_in_background` ou Monitor), puis attends sa fin :
-   Des runs sautés pendant la phase draft peuvent exister sur le même commit : seuls comptent ceux créés depuis `T0` et non `skipped`. L'état du shell ne persiste pas d'un appel à l'autre : remplace `<T0>` par la valeur affichée à l'étape 5, recopiée littéralement.
+8. Suis la CI avec le script du kit, qui appelle l'API REST (pas la commande `gh pr checks` en mode suivi, incompatible avec un jeton à droits fins). Lance ceci en arrière-plan (`run_in_background`), en remplaçant `<T0>` par la valeur affichée à l'étape 5, recopiée littéralement (l'état du shell ne persiste pas d'un appel à l'autre) :
    ```
-   B=$(git branch --show-current); C=$(git rev-parse HEAD); T=$(date +%s)
-   until [ "$(gh run list --branch "$B" --commit "$C" --json status,conclusion,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped")] | length > 0 and all(.[]; .status == "completed")')" = true ] \
-       || { [ $(( $(date +%s) - T )) -gt 300 ] && [ "$(gh run list --branch "$B" --commit "$C" --json status,conclusion,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped") | select(.status != "completed") | .status] | unique == ["queued"]')" = true ]; } \
-       || [ $(( $(date +%s) - T )) -gt 600 ]; do sleep 20; done
-   gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped")]'
+   K=$(ls ~/.claude/plugins/cache/kit-perso/kit-perso/*/scripts/suivi-ci.py 2>/dev/null | sort -V | tail -1); python3 "$K" <T0>
    ```
-   La boucle attend tant qu'aucun run n'apparaît (plafond 10 min). Commande de revérification : `gh run list --branch "$B" --commit "$C" --json status,conclusion,name,databaseId,createdAt --jq '[.[] | select(.createdAt >= "<T0>" and .conclusion != "skipped")]'`.
-   - Aucun run à la sortie : si `W` était vide, dis « pas de CI configurée (/kit-perso:ci-projet) », et sinon « CI configurée mais pas déclenchée : vérifier `on:` du workflow, Actions activées (Settings > Actions), workflow présent sur main ».
-   - Sortie après plus de 5 min avec tous les runs non terminés en `queued` : dis « runner occupé ou hors ligne » et rends la main, avec la commande de revérification.
-   - Plafond de 10 min atteint avec des runs encore en cours : dis « CI toujours en cours après 10 min » et rends la main, avec la commande de revérification.
-   - Rouge (`conclusion` autre que `success`, `skipped` ou `neutral`, donc aussi `cancelled`, `timed_out`, `action_required`) : donne le check en échec et les 30 dernières lignes de `gh run view <databaseId> --log-failed`, sans corriger : l'utilisateur décide.
+   Dans le dépôt kit-perso : `python3 scripts/suivi-ci.py <T0>`. Script introuvable : dis « suivi CI indisponible », donne le lien de la PR et passe à l'étape 9.
+   Pendant l'attente, aucune commande (ni `sleep`, ni `git`, ni `gh`, ni lecture de la sortie) : attends la notification de fin, puis recopie le résumé. Le script ne compte que les runs créés depuis `T0` et non `skipped` (ceux sautés pendant la phase draft sont ignorés) et se borne à 10 min. Selon son code de sortie :
+   - 0 : CI verte.
+   - 1 : CI rouge (check en échec, lien et fin du log), sans corriger : l'utilisateur décide.
+   - 2 : erreur ; cite son message et dis « suivi CI indisponible ».
+   - 3, aucun run : si `W` était vide, dis « pas de CI configurée (/kit-perso:ci-projet) », et sinon « CI configurée mais pas déclenchée : vérifier `on:` du workflow, Actions activées (Settings > Actions), workflow présent sur main ».
+   - 4 : dis « runner occupé ou hors ligne » et rends la main.
+   - 5 : dis « CI toujours en cours après 10 min » et rends la main.
+
+   Pour les codes 3, 4 et 5, recopie aussi la ligne `Revérifier :` du script.
 9. Termine par l'état de la CI (avec les messages `CI :` du contrôle), le lien de la PR, un résumé en 3 lignes et le rappel de faire `/clear`. Ne commence pas d'autre tâche.
 
 Interdit : `--force`, `gh pr merge`, tout push sur `main`.
