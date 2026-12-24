@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.17.2 — 2026-12-24
+
+- CI du kit : `tests.yml` et `deps.yml` sautent les PR draft et se lancent au passage en prête (`ready_for_review`) ; la garde draft est la seule condition admise dans ces workflows (#68).
+
 ## 3.17.1 — 2026-12-23
 
 - Contre-test : les liens de workspace npm des `node_modules` visent les paquets du clone, liens absolus vers un fichier compris ; un lien relatif de `.bin` sortant du dépôt reste résolu, et les caches d'outils (`.cache`, `.vite`, `.vite-temp`, `.vitest`) d'un `node_modules` recréé dans le clone ne sont plus liés à l'origine (#61).

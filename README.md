@@ -72,6 +72,8 @@ Une fois la PR prête, tout push lance la CI : il passe par `livrer` (nouvelle r
 
 **Projets existants.** Tant que leur CI n'est pas régénérée (`/kit-perso:ci-projet`, puis recopie des workflows), chaque push d'un draft lance la CI complète : tout fonctionne, mais le runner reste occupé.
 
+**CI du kit.** `tests.yml` (job `hooks`) et `deps.yml` (job `deps`) suivent la même règle : déclenchés aussi sur `ready_for_review`, sautés sur une PR draft ; sur `push` vers `main`, `hooks` tourne. La garde draft est la seule condition admise (`tests/test_manifestes.sh`). `tests.yml` est lu depuis la PR ; `deps.yml` est lu sur `main`.
+
 ## Contrôle des dépendances
 
 Règles appliquées à chaque paquet ajouté ou modifié (cargo, npm/pnpm/yarn, pip/uv/poetry) : bloque une licence non permissive (hors MIT, Apache-2.0, BSD, ISC, Zlib, 0BSD, Unlicense, CC0-1.0, OFL-1.1), une faille OSV connue, un paquet déprécié ou yanked, une dernière publication de plus de 2 ans. Avertit pour MPL/LGPL, les avis RustSec informatifs et les registres injoignables.
@@ -249,7 +251,7 @@ Les hooks protègent déjà les réglages Claude (`~/.claude/settings*.json`, `*
 }
 ```
 
-À faire **après** la fusion de la PR qui introduit le contrôle (sinon elle n'aurait pas pu modifier les workflows). Sur GitHub, rendre les checks `deps / deps` et `tests / hooks` obligatoires sur `main` (Settings, Branches ou Rulesets, « Require status checks ») : réglage du dépôt, à faire à la main.
+À faire **après** la fusion de la PR qui introduit le contrôle (sinon elle n'aurait pas pu modifier les workflows). Sur GitHub : Settings > Rules > Rulesets > New branch ruleset, cible `main`, « Require status checks » : `hooks` et `deps` (noms de jobs, affichés `tests / hooks` et `deps / deps` ; pas `release`, qui ne tourne pas sur les PR). Réglage du dépôt, à faire à la main.
 
 Pas de `Read(**/.env.*)` : un refus l'emporte sur tout et rendrait `.env.example` illisible.
 

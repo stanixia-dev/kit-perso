@@ -216,7 +216,38 @@ lance "$d" --base main --cible HEAD
 lance "$TMP/horsgit" --ci
 [ "$CODE" = 2 ] && ok "verifie-manifestes --ci bloque hors dépôt git" || ko "verifie-manifestes ci hors git"
 grep -q 'pull_request_target' "$RACINE/.github/workflows/deps.yml" && ok "deps.yml déclenche deps en pull_request_target" || ko "deps.yml pull_request_target"
-! grep -qE 'pull_request_target|^ *if:' "$RACINE/.github/workflows/tests.yml" && ok "tests.yml : un seul type d'événement PR, sans if:" || ko "tests.yml mélange les événements"
+# garde_draft <fichier> <événement attendu> <événement interdit> : un seul événement PR, la
+# ligne types de ci-projet, et la garde draft pour seule condition (job ou étape)
+garde_draft() {
+  local types conditions
+  types=$(grep -m1 '^    types:' "$RACINE/skills/ci-projet/modele-tests.yml") || return 1
+  conditions=$(grep -E "^[ -]*[\"']?if[\"']? *:" "$1") || return 1
+  grep -qxF "  $2:" "$1" && ! grep -qE "^  [\"']?$3[\"']? *:" "$1" && grep -qxF -- "$types" "$1" \
+    && ! grep -qvxF '    if: ${{ !github.event.pull_request.draft }}' <<<"$conditions"
+}
+# refuse_modifie <workflow> <attendu> <interdit> <script sed> : la copie modifiée est refusée
+refuse_modifie() {
+  local origine="$RACINE/.github/workflows/$1" copie="$TMP/garde-$1"
+  sed "$4" "$origine" >"$copie"
+  ! cmp -s "$copie" "$origine" && ! garde_draft "$copie" "$2" "$3"
+}
+garde_draft "$RACINE/.github/workflows/tests.yml" pull_request pull_request_target \
+  && ok "tests.yml : garde draft seule, pull_request seul" || ko "tests.yml garde draft"
+garde_draft "$RACINE/.github/workflows/deps.yml" pull_request_target pull_request \
+  && ok "deps.yml : garde draft seule, pull_request_target seul" || ko "deps.yml garde draft"
+refuse_modifie tests.yml pull_request pull_request_target "s/^    runs-on:.*/&\n    if: github.event_name == 'push'/" \
+  && ok "garde_draft refuse une autre condition" || ko "garde_draft autre condition"
+refuse_modifie tests.yml pull_request pull_request_target 's/^    steps:$/&\n      - if: always()\n        run: true/' \
+  && ok "garde_draft refuse une étape conditionnelle" || ko "garde_draft étape conditionnelle"
+refuse_modifie tests.yml pull_request pull_request_target "s/^    runs-on:.*/&\n    \"if\" : false/" \
+  && ok "garde_draft refuse une condition entre guillemets ou espacée" || ko "garde_draft condition déguisée"
+refuse_modifie tests.yml pull_request pull_request_target '/^    types:/d' \
+  && ok "garde_draft refuse sans ready_for_review" || ko "garde_draft sans ready_for_review"
+refuse_modifie tests.yml pull_request pull_request_target 's/^  pull_request:$/  pull_request_target: {}\n&/' \
+  && ok "garde_draft refuse un 2e événement PR écrit en ligne" || ko "garde_draft 2e événement en ligne"
+refuse_modifie tests.yml pull_request pull_request_target 's/^  pull_request:$/  pull_request_target:\n&/' \
+  && refuse_modifie deps.yml pull_request_target pull_request 's/^  pull_request_target:$/  pull_request:\n&/' \
+  && ok "garde_draft refuse deux événements PR" || ko "garde_draft deux événements PR"
 
 # --- --base / --cible
 d=$(depot refs)
