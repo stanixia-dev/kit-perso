@@ -119,7 +119,7 @@ claude plugin validate --strict .
 - [x] L1 — garde-deps : lectures admises, trous heredoc et `find -fprint` (étape 1) (parallèle)
   Fichiers : `hooks/garde-deps.py`, `tests/test_hooks.sh`
   Fait quand : cas garde-deps verts, suite complète verte — `bash tests/test_hooks.sh`
-- [ ] L2 — Alerte de contexte (étape 2) (parallèle)
+- [x] L2 — Alerte de contexte (étape 2) (parallèle)
   Fichiers : `hooks/alerte-contexte.py`, `tests/test_contexte.sh`
   Fait quand : cas « contexte : … » verts — `bash tests/test_contexte.sh`
 - [ ] L3 — Script de suivi CI (étape 3) (parallèle)
