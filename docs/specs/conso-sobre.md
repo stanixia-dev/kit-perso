@@ -125,7 +125,7 @@ claude plugin validate --strict .
 - [x] L3 — Script de suivi CI (étape 3) (parallèle)
   Fichiers : `scripts/suivi-ci.py`, `tests/test_suivi_ci.sh`
   Fait quand : cas « suivi : … » verts — `bash tests/test_suivi_ci.sh`
-- [ ] L4 — Relecteur léger et règle de session (étape 4) (parallèle)
+- [x] L4 — Relecteur léger et règle de session (étape 4) (parallèle)
   Fichiers : `agents/relecteur-leger.md`, `agents/relecteur.md`, `hooks/regles-agents.py`, `hooks/regles-agents.md`, `hooks/hooks.json`, `tests/test_agents.sh`
   Fait quand : cas frontmatter, regles et rapport verts, plugin valide — `bash tests/test_agents.sh && claude plugin validate --strict .`
 - [ ] L5 — Branchement : livrer, Stop, suites, README, version 3.18.0 (étapes 5-6)
