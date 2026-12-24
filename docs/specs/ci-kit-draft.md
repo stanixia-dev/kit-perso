@@ -124,7 +124,7 @@ bash tests/lance-suites.sh tests/test_*.sh
 
 ## Lots
 
-- [ ] L1 — Contrôle des workflows du kit par `garde_draft` (étapes 1-4)
+- [x] L1 — Contrôle des workflows du kit par `garde_draft` (étapes 1-4)
   Fichiers : `tests/test_manifestes.sh`
   Fait quand : cas `garde_draft` positifs et négatifs verts — `bash tests/test_manifestes.sh`
 - [ ] L2 — Doc, CHANGELOG et version (étape 5)
