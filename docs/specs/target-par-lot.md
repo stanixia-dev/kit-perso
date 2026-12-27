@@ -32,7 +32,7 @@ Coût disque : environ 3 à 4 Go par lot actif, estimé d'après les 2,8 Go mesu
 Règles :
 - `plan-lots.py` : si `{racine}/Cargo.toml` existe, le défaut devient `CARGO_TARGET_DIR={racine}/target/lot-{lot}`. Le skill remplace `{lot}` par `L<n>` au lancement de chaque codeur, dans toutes les lignes `env`, ce qui permet aussi d'écrire `{lot}` dans `.kit-perso-lots`. Une ligne `env CARGO_TARGET_DIR=…` de `.kit-perso-lots` remplace toujours ce défaut (`env.update(surcharges)` inchangé).
 - Plafond disque : si la valeur finale de `CARGO_TARGET_DIR` contient `{lot}`, alors `K = min(K, max(1, libre // 4))`, où `libre` est l'espace libre en Gio du premier dossier existant en remontant depuis cette valeur (avec `{lot}` retiré), via `shutil.disk_usage`. `KIT_PERSO_DISQUE_GIO` (entier) le remplace pour les tests. Si le disque est illisible (`OSError`), on n'applique pas de plafond. On choisit 4 Gio parce qu'une compilation complète mesurée prend 2,8 Go, plus la marge pour clippy.
-- Skill : quand un codeur rend et que sa branche coche `- [x] L<n>`, et si son `CARGO_TARGET_DIR` (avec `{lot}` remplacé) se termine par `/target/lot-L<n>`, le skill fait `rm -rf` de ce dossier avant de lancer le codeur suivant. Un lot en échec garde son dossier, cité au rapport avec son worktree. Un dossier choisi par l'utilisateur hors de `target/lot-L<n>` n'est jamais supprimé.
+- Skill : quand un codeur rend et que sa branche coche `- [x] L<n>`, et si son `CARGO_TARGET_DIR` (avec `{lot}` remplacé) se termine par `/target/lot-L<n>`, le skill fait `rm -rf` de ce dossier avant de lancer le codeur suivant. Un lot en échec garde son dossier pendant la vague, puis le skill en fait `rm -rf` à l'étape 6 (nettoyage), même si son worktree et sa branche sont gardés : cargo recompilera si l'on reprend le lot. Le rapport cite le dossier supprimé. Un dossier choisi par l'utilisateur hors de `target/lot-L<n>` n'est jamais supprimé.
 
 ## Fichiers
 
@@ -74,7 +74,10 @@ claude plugin validate --strict .
 
 ## Questions ouvertes
 
-- Faut-il rendre réglable dans `.kit-perso-lots` l'estimation de 4 Gio par lot ? Proposition : non, `codeurs <n>` suffit pour abaisser `K`.
+Tranchées le 2026-12-27 :
+- 4 Gio par lot non réglable dans `.kit-perso-lots` : `codeurs <n>` suffit pour abaisser `K`.
+- `docs/specs/perf-serveur.md` : après la mise à jour de ses lignes 40, 41, 89 et 106, passer à `Statut : livrée` et la déplacer dans `docs/specs/archives/` (lot L2).
+- Le dossier d'un lot en échec est lui aussi supprimé, à l'étape 6 (place disque).
 
 ## Lots
 
@@ -82,5 +85,5 @@ claude plugin validate --strict .
   Fichiers : `skills/lots-paralleles/plan-lots.py`, `tests/test_perf.sh`
   Fait quand : cas plan : cargo, disque, disque plein, surcharge cargo verts — `bash tests/test_perf.sh`
 - [ ] L2 — Skill, documentation, version et clôture (étapes 3-5)
-  Fichiers : `skills/lots-paralleles/SKILL.md`, `tests/test_perf.sh`, `README.md`, `docs/specs/perf-serveur.md`, `CHANGELOG.md`, `.claude-plugin/plugin.json`
-  Fait quand : greps doc verts et suites vertes — `bash tests/test_hooks.sh`
+  Fichiers : `skills/lots-paralleles/SKILL.md`, `tests/test_perf.sh`, `README.md`, `docs/specs/perf-serveur.md` (→ `docs/specs/archives/`), `CHANGELOG.md`, `.claude-plugin/plugin.json`
+  Fait quand : greps doc verts (dont suppression du dossier d'un lot en échec à l'étape 6, et `perf-serveur.md` archivée en `Statut : livrée`) et suites vertes — `bash tests/test_hooks.sh`
