@@ -81,7 +81,7 @@ Tranchées le 2026-12-27 :
 
 ## Lots
 
-- [ ] L1 — Dossier par lot et plafond disque dans le plan (étapes 1-2)
+- [x] L1 — Dossier par lot et plafond disque dans le plan (étapes 1-2)
   Fichiers : `skills/lots-paralleles/plan-lots.py`, `tests/test_perf.sh`
   Fait quand : cas plan : cargo, disque, disque plein, surcharge cargo verts — `bash tests/test_perf.sh`
 - [ ] L2 — Skill, documentation, version et clôture (étapes 3-5)
