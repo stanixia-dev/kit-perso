@@ -58,7 +58,7 @@ Règles :
 - [x] Avec `Cargo.toml` : `KIT_PERSO_DISQUE_GIO=8` donne `codeurs 2` et `KIT_PERSO_DISQUE_GIO=4` donne `codeurs 1` — test : `bash tests/test_perf.sh` (plan : disque)
 - [x] (négatif) Avec `KIT_PERSO_DISQUE_GIO=0` et `Cargo.toml`, la sortie donne `codeurs 1`, jamais 0, sans refus — test : `bash tests/test_perf.sh` (plan : disque plein)
 - [x] (non-régression) Sans `Cargo.toml`, `KIT_PERSO_DISQUE_GIO=0` ne change pas `K` et aucune ligne `CARGO_TARGET_DIR` n'apparaît — test : `bash tests/test_perf.sh` (plan : disque sans cargo)
-- [x] `.kit-perso-lots` avec `env CARGO_TARGET_DIR={racine}/target` remet le dossier partagé et n'applique pas de plafond disque (`KIT_PERSO_DISQUE_GIO=0`, `codeurs 2`) — test : `bash tests/test_perf.sh` (plan : surcharge cargo)
+- [x] (non-régression) `.kit-perso-lots` avec `env CARGO_TARGET_DIR={racine}/target` remet le dossier partagé et n'applique pas de plafond disque (`KIT_PERSO_DISQUE_GIO=0`, `codeurs 2`) — test : `bash tests/test_perf.sh` (plan : surcharge cargo)
 - [x] `.kit-perso-lots` avec `env CARGO_TARGET_DIR=<dossier>/c-{lot}` : la valeur est conservée avec `{lot}`, et le plafond disque s'applique — test : `bash tests/test_perf.sh` (plan : surcharge cargo par lot)
 - [x] `SKILL.md` cite `{lot}` et `target/lot-L<n>`, et le README cite `lot-{lot}` — test : `bash tests/test_perf.sh` (doc : skill, doc : README)
 - [x] (non-régression) Toutes les suites du kit passent — test : `bash tests/test_hooks.sh`
