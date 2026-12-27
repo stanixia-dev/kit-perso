@@ -1,6 +1,6 @@
 # Lots parallèles : un dossier de compilation cargo par lot
 
-Statut : en cours
+Statut : livrée
 Tickets : #79
 
 ## Objectif
@@ -54,14 +54,14 @@ Règles :
 
 ## Critères d'acceptation
 
-- [ ] Avec `Cargo.toml` à la racine et sans config, la sortie contient `env CARGO_TARGET_DIR='<racine>/target/lot-{lot}'` — test : `bash tests/test_perf.sh` (plan : cargo)
-- [ ] Avec `Cargo.toml` : `KIT_PERSO_DISQUE_GIO=8` donne `codeurs 2` et `KIT_PERSO_DISQUE_GIO=4` donne `codeurs 1` — test : `bash tests/test_perf.sh` (plan : disque)
-- [ ] (négatif) Avec `KIT_PERSO_DISQUE_GIO=0` et `Cargo.toml`, la sortie donne `codeurs 1`, jamais 0, sans refus — test : `bash tests/test_perf.sh` (plan : disque plein)
-- [ ] (non-régression) Sans `Cargo.toml`, `KIT_PERSO_DISQUE_GIO=0` ne change pas `K` et aucune ligne `CARGO_TARGET_DIR` n'apparaît — test : `bash tests/test_perf.sh` (plan : disque sans cargo)
-- [ ] `.kit-perso-lots` avec `env CARGO_TARGET_DIR={racine}/target` remet le dossier partagé et n'applique pas de plafond disque (`KIT_PERSO_DISQUE_GIO=0`, `codeurs 2`) — test : `bash tests/test_perf.sh` (plan : surcharge cargo)
-- [ ] `.kit-perso-lots` avec `env CARGO_TARGET_DIR=<dossier>/c-{lot}` : la valeur est conservée avec `{lot}`, et le plafond disque s'applique — test : `bash tests/test_perf.sh` (plan : surcharge cargo par lot)
-- [ ] `SKILL.md` cite `{lot}` et `target/lot-L<n>`, et le README cite `lot-{lot}` — test : `bash tests/test_perf.sh` (doc : skill, doc : README)
-- [ ] (non-régression) Toutes les suites du kit passent — test : `bash tests/test_hooks.sh`
+- [x] Avec `Cargo.toml` à la racine et sans config, la sortie contient `env CARGO_TARGET_DIR='<racine>/target/lot-{lot}'` — test : `bash tests/test_perf.sh` (plan : cargo)
+- [x] Avec `Cargo.toml` : `KIT_PERSO_DISQUE_GIO=8` donne `codeurs 2` et `KIT_PERSO_DISQUE_GIO=4` donne `codeurs 1` — test : `bash tests/test_perf.sh` (plan : disque)
+- [x] (négatif) Avec `KIT_PERSO_DISQUE_GIO=0` et `Cargo.toml`, la sortie donne `codeurs 1`, jamais 0, sans refus — test : `bash tests/test_perf.sh` (plan : disque plein)
+- [x] (non-régression) Sans `Cargo.toml`, `KIT_PERSO_DISQUE_GIO=0` ne change pas `K` et aucune ligne `CARGO_TARGET_DIR` n'apparaît — test : `bash tests/test_perf.sh` (plan : disque sans cargo)
+- [x] `.kit-perso-lots` avec `env CARGO_TARGET_DIR={racine}/target` remet le dossier partagé et n'applique pas de plafond disque (`KIT_PERSO_DISQUE_GIO=0`, `codeurs 2`) — test : `bash tests/test_perf.sh` (plan : surcharge cargo)
+- [x] `.kit-perso-lots` avec `env CARGO_TARGET_DIR=<dossier>/c-{lot}` : la valeur est conservée avec `{lot}`, et le plafond disque s'applique — test : `bash tests/test_perf.sh` (plan : surcharge cargo par lot)
+- [x] `SKILL.md` cite `{lot}` et `target/lot-L<n>`, et le README cite `lot-{lot}` — test : `bash tests/test_perf.sh` (doc : skill, doc : README)
+- [x] (non-régression) Toutes les suites du kit passent — test : `bash tests/test_hooks.sh`
 - [ ] Sur un projet Rust, une vague de 2 lots crée `target/lot-L<a>` et `target/lot-L<b>`, et chaque dossier disparaît au retour de son codeur réussi — test : manuel (`ls <racine>/target` pendant et après `/kit-perso:lots-paralleles`)
 
 ## Tests
@@ -84,6 +84,6 @@ Tranchées le 2026-12-27 :
 - [x] L1 — Dossier par lot et plafond disque dans le plan (étapes 1-2)
   Fichiers : `skills/lots-paralleles/plan-lots.py`, `tests/test_perf.sh`
   Fait quand : cas plan : cargo, disque, disque plein, surcharge cargo verts — `bash tests/test_perf.sh`
-- [ ] L2 — Skill, documentation, version et clôture (étapes 3-5)
+- [x] L2 — Skill, documentation, version et clôture (étapes 3-5)
   Fichiers : `skills/lots-paralleles/SKILL.md`, `tests/test_perf.sh`, `README.md`, `docs/specs/perf-serveur.md` (→ `docs/specs/archives/`), `CHANGELOG.md`, `.claude-plugin/plugin.json`
   Fait quand : greps doc verts (dont suppression du dossier d'un lot en échec à l'étape 6, et `perf-serveur.md` archivée en `Statut : livrée`) et suites vertes — `bash tests/test_hooks.sh`

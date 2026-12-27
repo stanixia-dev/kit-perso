@@ -314,9 +314,9 @@ codeurs 2
 env PYTEST_ADDOPTS=-n{jobs}
 ```
 
-`codeurs <n>` (1-16, une fois) abaisse le nombre de codeurs. `env <NOM>=<valeur>` ajoute une variable ou remplace un défaut (`KIT_PERSO_BUDGET_CPU`, `CARGO_BUILD_JOBS`, `RUST_TEST_THREADS`, `MAKEFLAGS`, `CARGO_TARGET_DIR`) ; `{jobs}` et `{racine}` (checkout principal) sont remplacés. Toute autre ligne est refusée.
+`codeurs <n>` (1-16, une fois) abaisse le nombre de codeurs. `env <NOM>=<valeur>` ajoute une variable ou remplace un défaut (`KIT_PERSO_BUDGET_CPU`, `CARGO_BUILD_JOBS`, `RUST_TEST_THREADS`, `MAKEFLAGS`, `CARGO_TARGET_DIR`) ; `{jobs}` et `{racine}` (checkout principal) sont remplacés, et `{lot}` l'est par `L<n>` au lancement de chaque codeur. Toute autre ligne est refusée.
 
-**Limite cargo.** Dans un projet Rust (`Cargo.toml` à la racine), `CARGO_TARGET_DIR` pointe par défaut sur le `target/` du checkout principal : dépendances compilées une seule fois et disque épargné, mais cargo verrouille ce dossier, donc les compilations des codeurs passent l'une après l'autre.
+**Cargo : un dossier par lot.** Dans un projet Rust (`Cargo.toml` à la racine), `CARGO_TARGET_DIR` vaut par défaut `{racine}/target/lot-{lot}` : avec un dossier commun, un lot compile par-dessus les artefacts d'un autre. Les lots compilent donc en parallèle, mais chacun recompile ses dépendances. Tant que la valeur contient `{lot}`, le nombre de codeurs est aussi plafonné à un par 4 Gio d'espace disque libre (au moins un). La skill supprime le dossier `target/lot-L<n>` dès que son codeur réussit, et celui d'un lot en échec au nettoyage ; un dossier choisi ailleurs n'est jamais supprimé. `env CARGO_TARGET_DIR={racine}/target` rétablit le dossier partagé, sans plafond disque. Restes d'une session interrompue : nettoyage manuel, `rm -rf <racine>/target/lot-L*`.
 
 Tests : `bash tests/test_perf.sh` (appelé par `tests/test_hooks.sh`).
 

@@ -224,10 +224,17 @@ g cherry-pick "$base..claude/s-L1" >/dev/null 2>&1 && g cherry-pick "$base..clau
 # doc
 SKILL="$RACINE/skills/lots-paralleles/SKILL.md"
 grep -q 'isolation: "worktree"' "$SKILL" 2>/dev/null && grep -q 'cherry-pick --abort' "$SKILL" && grep -q 'git worktree remove' "$SKILL" \
+  && grep -qF '{lot} remplacé par L<n>' "$SKILL" && grep -qF 'target/lot-L<n>' "$SKILL" \
+  && grep -q '^6\. .*rm -rf.*en échec' "$SKILL" \
   && ! grep -q '^disable-model-invocation' "$SKILL" && ok "doc : skill" || ko "doc : skill"
 grep -qF '`Base : <sha>`' "$RACINE/agents/codeur.md" && grep -qF '`Env : ' "$RACINE/agents/codeur.md" && grep -qF '`Lots :`' "$RACINE/agents/codeur.md" \
   && grep -qF '(parallèle)' "$RACINE/agents/specs.md" && ok "doc : agents" || ko "doc : agents"
 grep -q '^## Budget CPU et lots parallèles' "$RACINE/README.md" && grep -q 'KIT_PERSO_BUDGET_CPU' "$RACINE/README.md" \
-  && grep -q '\.kit-perso-lots' "$RACINE/README.md" && grep -q '6 skills' "$RACINE/README.md" && ok "doc : README" || ko "doc : README"
+  && grep -q '\.kit-perso-lots' "$RACINE/README.md" && grep -q '6 skills' "$RACINE/README.md" \
+  && grep -qF 'lot-{lot}' "$RACINE/README.md" && grep -qF 'rm -rf <racine>/target/lot-L*' "$RACINE/README.md" \
+  && ok "doc : README" || ko "doc : README"
+ARCHIVE="$RACINE/docs/specs/archives/perf-serveur.md"
+[ ! -e "$RACINE/docs/specs/perf-serveur.md" ] && grep -qx 'Statut : livrée' "$ARCHIVE" 2>/dev/null \
+  && grep -qF 'remplacé par target-par-lot (#79)' "$ARCHIVE" && ok "doc : perf-serveur" || ko "doc : perf-serveur"
 
 exit $((ECHECS > 0))
