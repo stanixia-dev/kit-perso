@@ -3,16 +3,18 @@
 Usage : plan-lots.py <spec>
   « rien » (tous les lots cochés), « sequentiel L<n> », ou :
   « vague L2 L3 », « base <sha> », « codeurs <K> », « env <NOM=valeur> » (une par ligne).
+  « {lot} » reste dans les valeurs « env » : le skill le remplace par L<n> pour chaque codeur.
 Refus (code 2, raison sur stderr) : lots d'une vague qui partagent un chemin, chemin illisible, dernier lot
 parallèle, config invalide.
-Variables : KIT_PERSO_CODEURS (plafond de codeurs) ; pour les tests, KIT_PERSO_RAM_GIO."""
-import importlib.util, os, posixpath, re, shlex, subprocess, sys
+Variables : KIT_PERSO_CODEURS (plafond de codeurs) ; pour les tests, KIT_PERSO_RAM_GIO et KIT_PERSO_DISQUE_GIO."""
+import importlib.util, os, posixpath, re, shlex, shutil, subprocess, sys
 
 sys.dont_write_bytecode = True
 ICI = os.path.dirname(os.path.realpath(__file__))
 LOT = re.compile(r"^- \[([ xX])\] L(\d+)\b(.*)$")
 MARQUE = "(parallèle)"
 CONFIG = ".kit-perso-lots"
+GIO_PAR_LOT = 4  # compilation complète mesurée : 2,8 Go, plus la marge pour clippy
 
 class Refus(Exception):
     pass
@@ -126,6 +128,18 @@ def ram_gio():
     except (OSError, AttributeError, ValueError):
         return None
 
+def disque_gio(chemin):
+    """Espace libre en Gio au premier dossier existant en remontant depuis chemin, ou None si illisible."""
+    test = os.environ.get("KIT_PERSO_DISQUE_GIO", "")
+    if re.fullmatch(r"[0-9]+", test):
+        return int(test)
+    while not os.path.isdir(chemin) and chemin != os.path.dirname(chemin):
+        chemin = os.path.dirname(chemin)
+    try:
+        return shutil.disk_usage(chemin).free // 1073741824
+    except OSError:
+        return None
+
 def plafond():
     valeur = os.environ.get("KIT_PERSO_CODEURS")
     if valeur:
@@ -156,18 +170,23 @@ def plan(chemin_spec):
     courant = git("rev-parse", "--show-toplevel")
     verifie_disjoints(vague, os.path.relpath(os.path.realpath(chemin_spec), os.path.realpath(courant)))
     codeurs, surcharges = lit_config(courant)
-    b = budget_cpu()
-    k = max(1, min(len(vague), b // 2, plafond()))
-    if codeurs:
-        k = min(k, codeurs)
-    jobs = str(max(1, b // k))
     # le checkout principal, dont le target/ sert à tous les worktrees
     racine = os.path.dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
     env = {"KIT_PERSO_BUDGET_CPU": "{jobs}", "CARGO_BUILD_JOBS": "{jobs}", "RUST_TEST_THREADS": "{jobs}",
            "MAKEFLAGS": "-j{jobs}"}
     if os.path.isfile(os.path.join(racine, "Cargo.toml")):
-        env["CARGO_TARGET_DIR"] = "{racine}/target"
+        env["CARGO_TARGET_DIR"] = "{racine}/target/lot-{lot}"
     env.update(surcharges)
+    b = budget_cpu()
+    k = max(1, min(len(vague), b // 2, plafond()))
+    if codeurs:
+        k = min(k, codeurs)
+    cible = env.get("CARGO_TARGET_DIR", "")
+    if "{lot}" in cible:  # un dossier de compilation par codeur : le disque borne aussi leur nombre
+        libre = disque_gio(os.path.join(courant, cible.replace("{racine}", racine).replace("{lot}", "")))
+        if libre is not None:
+            k = min(k, max(1, libre // GIO_PAR_LOT))
+    jobs = str(max(1, b // k))
     return (["vague " + " ".join(f"L{l['n']}" for l in vague), "base " + git("rev-parse", "HEAD"), f"codeurs {k}"]
             + [f"env {nom}={shlex.quote(v.replace('{jobs}', jobs).replace('{racine}', racine))}" for nom, v in env.items()])
 

@@ -4,7 +4,7 @@ set -u
 RACINE=$(cd "$(dirname "$0")/.." && pwd)
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
 # la suite tourne sous test_hooks.sh, qui règle un budget : chaque cas pose le sien
-unset KIT_PERSO_NPROC KIT_PERSO_BUDGET_CPU KIT_PERSO_CODEURS KIT_PERSO_RAM_GIO
+unset KIT_PERSO_NPROC KIT_PERSO_BUDGET_CPU KIT_PERSO_CODEURS KIT_PERSO_RAM_GIO KIT_PERSO_DISQUE_GIO
 ECHECS=0
 ok() { echo "OK    $1"; }
 ko() { echo "ECHEC $1"; ECHECS=$((ECHECS + 1)); }
@@ -131,7 +131,7 @@ spec() { # $1 = dépôt, stdin = contenu de la section Lots ; commite docs/specs
 }
 plan() { # $1 = dépôt, puis variables ; stdout, stderr dans $TMP/err
   local d=$1; shift
-  (cd "$d" && env KIT_PERSO_NPROC=8 KIT_PERSO_RAM_GIO=6 "$@" python3 "$PLAN" docs/specs/s.md 2>"$TMP/err")
+  (cd "$d" && env KIT_PERSO_NPROC=8 KIT_PERSO_RAM_GIO=6 KIT_PERSO_DISQUE_GIO=100 "$@" python3 "$PLAN" docs/specs/s.md 2>"$TMP/err")
 }
 attendu() { # $1 = dépôt, $2 = lots, $3 = codeurs, $4 = jobs
   printf 'vague %s\nbase %s\ncodeurs %s\nenv KIT_PERSO_BUDGET_CPU=%s\nenv CARGO_BUILD_JOBS=%s\nenv RUST_TEST_THREADS=%s\nenv MAKEFLAGS=-j%s' \
@@ -168,8 +168,22 @@ env PYTEST_ADDOPTS=-n7
 env CACHE=$D/c" ] && ok "plan : config" || ko "plan : config"
 touch "$D/Cargo.toml"; rm "$W/.kit-perso-lots"
 [ "$(plan "$W")" = "$(attendu "$W" 'L1 L2' 2 3)
-env CARGO_TARGET_DIR=$D/target" ] && ok "plan : cargo" || ko "plan : cargo"
-rm "$D/Cargo.toml"
+env CARGO_TARGET_DIR='$D/target/lot-{lot}'" ] && ok "plan : cargo" || ko "plan : cargo"
+
+# plan : plafond disque, 4 Gio par lot quand le dossier cargo est propre au lot
+disque() { plan "$W" "KIT_PERSO_DISQUE_GIO=$1" | grep '^codeurs '; }
+[ "$(disque 8)" = "codeurs 2" ] && [ "$(disque 4)" = "codeurs 1" ] && ok "plan : disque" || ko "plan : disque"
+[ "$(disque 0)" = "codeurs 1" ] && ok "plan : disque plein" || ko "plan : disque plein"
+printf 'env CARGO_TARGET_DIR={racine}/target\n' > "$W/.kit-perso-lots"
+[ "$(plan "$W" KIT_PERSO_DISQUE_GIO=0)" = "$(attendu "$W" 'L1 L2' 2 3)
+env CARGO_TARGET_DIR=$D/target" ] && ok "plan : surcharge cargo" || ko "plan : surcharge cargo"
+printf 'env CARGO_TARGET_DIR=%s/absent/c-{lot}\n' "$TMP" > "$W/.kit-perso-lots"
+[ "$(plan "$W" KIT_PERSO_DISQUE_GIO=0)" = "$(attendu "$W" 'L1 L2' 1 7)
+env CARGO_TARGET_DIR='$TMP/absent/c-{lot}'" ] && ok "plan : surcharge cargo par lot" || ko "plan : surcharge cargo par lot"
+# sans la variable de test : lecture du vrai disque, depuis le premier dossier existant
+plan "$W" KIT_PERSO_DISQUE_GIO= | grep -qx 'codeurs [12]' && ok "plan : disque réel" || ko "plan : disque réel"
+rm "$D/Cargo.toml" "$W/.kit-perso-lots"
+[ "$(plan "$W" KIT_PERSO_DISQUE_GIO=0)" = "$(attendu "$W" 'L1 L2' 2 3)" ] && ok "plan : disque sans cargo" || ko "plan : disque sans cargo"
 
 # plan : refus
 refus() { # $1 = libellé, $2 = motif attendu sur stderr, puis variables
@@ -210,10 +224,17 @@ g cherry-pick "$base..claude/s-L1" >/dev/null 2>&1 && g cherry-pick "$base..clau
 # doc
 SKILL="$RACINE/skills/lots-paralleles/SKILL.md"
 grep -q 'isolation: "worktree"' "$SKILL" 2>/dev/null && grep -q 'cherry-pick --abort' "$SKILL" && grep -q 'git worktree remove' "$SKILL" \
+  && grep -qF '{lot} remplacé par L<n>' "$SKILL" && grep -qF 'target/lot-L<n>' "$SKILL" \
+  && grep -q '^6\. .*rm -rf.*en échec' "$SKILL" \
   && ! grep -q '^disable-model-invocation' "$SKILL" && ok "doc : skill" || ko "doc : skill"
 grep -qF '`Base : <sha>`' "$RACINE/agents/codeur.md" && grep -qF '`Env : ' "$RACINE/agents/codeur.md" && grep -qF '`Lots :`' "$RACINE/agents/codeur.md" \
   && grep -qF '(parallèle)' "$RACINE/agents/specs.md" && ok "doc : agents" || ko "doc : agents"
 grep -q '^## Budget CPU et lots parallèles' "$RACINE/README.md" && grep -q 'KIT_PERSO_BUDGET_CPU' "$RACINE/README.md" \
-  && grep -q '\.kit-perso-lots' "$RACINE/README.md" && grep -q '6 skills' "$RACINE/README.md" && ok "doc : README" || ko "doc : README"
+  && grep -q '\.kit-perso-lots' "$RACINE/README.md" && grep -q '6 skills' "$RACINE/README.md" \
+  && grep -qF 'lot-{lot}' "$RACINE/README.md" && grep -qF 'rm -rf <racine>/target/lot-L*' "$RACINE/README.md" \
+  && ok "doc : README" || ko "doc : README"
+ARCHIVE="$RACINE/docs/specs/archives/perf-serveur.md"
+[ ! -e "$RACINE/docs/specs/perf-serveur.md" ] && grep -qx 'Statut : livrée' "$ARCHIVE" 2>/dev/null \
+  && grep -qF 'remplacé par target-par-lot (#79)' "$ARCHIVE" && ok "doc : perf-serveur" || ko "doc : perf-serveur"
 
 exit $((ECHECS > 0))

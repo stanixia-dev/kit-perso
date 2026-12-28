@@ -1,5 +1,10 @@
 # Changelog
 
+## 3.19.0 — 2026-12-27
+
+- Lots parallèles : chaque lot d'un projet Rust compile dans son propre dossier `target/lot-L<n>` au lieu du `target/` partagé, où un lot compilait par-dessus un autre ; la skill supprime ce dossier après le lot (#79).
+- `.kit-perso-lots` : `{lot}` utilisable dans les lignes `env` ; quand `CARGO_TARGET_DIR` le contient, le nombre de codeurs est plafonné à un par 4 Gio de disque libre (#79).
+
 ## 3.18.0 — 2026-12-24
 
 - Alerte de contexte : au `Stop`, `hooks/alerte-contexte.py` signale un contexte au-dessus de 100 000 tokens (`KIT_PERSO_SEUIL_CONTEXTE`), puis tous les 50 000.

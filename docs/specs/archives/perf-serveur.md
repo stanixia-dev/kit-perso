@@ -1,6 +1,6 @@
 # Performances du serveur : budget CPU, suites en parallèle, codeurs en worktrees
 
-Statut : en cours
+Statut : livrée
 Tickets : #69
 
 ## Objectif
@@ -37,8 +37,8 @@ Adapter le kit à la machine qui le fait tourner : un seul « budget CPU », cal
   - sinon `vague L2 L3 L4`, `base <sha de HEAD>`, `codeurs <K>`, `env <assignations>` (une par ligne, ordre fixe).
 - Refus (code 2, raison sur stderr) : deux lots d'une vague qui partagent un chemin (égal, ou l'un dossier parent de l'autre), un chemin de lot parallèle sans backticks ou contenant `*`, le dernier lot marqué parallèle, une config invalide.
 - `K = max(1, min(taille de la vague, B // 2, plafond))`, où plafond = `KIT_PERSO_CODEURS` s'il est défini, sinon `min(4, RAM disponible en Gio // 2)` (`MemAvailable` de `/proc/meminfo`, ignoré s'il est illisible ; `KIT_PERSO_RAM_GIO` le remplace pour les tests). Puis `codeurs <n>` de la config, s'il est plus petit. `J = max(1, B // K)`. Ici : K = 3, J = 2 (2 Gio par codeur : une compilation Rust à 2 tâches tient dans la RAM).
-- `env` par défaut : `KIT_PERSO_BUDGET_CPU={jobs}`, `CARGO_BUILD_JOBS={jobs}`, `RUST_TEST_THREADS={jobs}`, `MAKEFLAGS=-j{jobs}`, et `CARGO_TARGET_DIR={racine}/target` si `{racine}/Cargo.toml` existe. `{racine}` = le checkout principal (parent de `git rev-parse --path-format=absolute --git-common-dir`). Valeurs passées par `shlex.quote`.
-- `CARGO_TARGET_DIR` partagé : les dépendances déjà compilées dans `target/` du checkout principal servent à tous les worktrees, sans copie (disque de 58 G). Limite connue : cargo verrouille ce dossier pendant une compilation, donc les compilations des codeurs passent l'une après l'autre ; l'édition, les autres tests et la RAM y gagnent.
+- `env` par défaut : `KIT_PERSO_BUDGET_CPU={jobs}`, `CARGO_BUILD_JOBS={jobs}`, `RUST_TEST_THREADS={jobs}`, `MAKEFLAGS=-j{jobs}`, et `CARGO_TARGET_DIR={racine}/target/lot-{lot}` (remplacé par target-par-lot (#79)) si `{racine}/Cargo.toml` existe. `{racine}` = le checkout principal (parent de `git rev-parse --path-format=absolute --git-common-dir`). Valeurs passées par `shlex.quote`.
+- `CARGO_TARGET_DIR` : un dossier par lot, `{racine}/target/lot-L<n>` (remplacé par target-par-lot (#79)). Le dossier partagé d'origine faisait compiler un lot par-dessus les artefacts d'un autre.
 - Config facultative du projet, `.kit-perso-lots` à la racine du checkout courant : lignes `# commentaire`, `codeurs <n>` (1-16, au plus une), `env <NOM>=<valeur>` (`NOM` en `[A-Z_][A-Z0-9_]*`, remplace la variable par défaut de même nom ; `{jobs}` et `{racine}` remplacés). Toute autre ligne : refus en citant la ligne. Rien de propre à un projet dans le kit.
 
 **Procédure** — `skills/lots-paralleles/SKILL.md` (lancée par l'orchestrateur quand la spec a une vague, sans `disable-model-invocation` : seulement du git local sur ses propres branches, comme `draft`) :
@@ -77,21 +77,21 @@ Adapter le kit à la machine qui le fait tourner : un seul « budget CPU », cal
 
 ## Critères d'acceptation
 
-- [ ] `KIT_PERSO_NPROC=8` : `--taches 7` donne `7 1`, `--taches 2 --min-jobs 2` donne `2 3` ; `KIT_PERSO_NPROC=1` : `1 1` ; `KIT_PERSO_NPROC=64` : budget 8 — test : `bash tests/test_perf.sh` (budget : défaut, mono-cœur, plafond)
-- [ ] `KIT_PERSO_BUDGET_CPU=3` avec 8 cœurs : `--taches 7` donne `3 1` ; `=20` : ramené à 8 avec avis — test : `bash tests/test_perf.sh` (budget : surcharge, surcharge ramenée)
-- [ ] (négatif) `KIT_PERSO_BUDGET_CPU=abc` ou `0` : `budget invalide` sur stderr, défaut appliqué ; `--taches x` : code 2 — test : `bash tests/test_perf.sh` (budget : invalide)
-- [ ] Suites factices (une verte, une avec `ECHEC`, une qui sort en 3 sans rien écrire) : seules les lignes d'échec, préfixées, dans l'ordre des arguments, puis `Bilan : 3 suites, 2 en échec` ; code 1 ; tout vert : seule la ligne `Bilan`, code 0 — test : `bash tests/test_perf.sh` (suites : échecs, tout vert)
-- [ ] (négatif) Script absent ou suite à code 0 avec une ligne `ECHEC` : comptés en échec, code 1 — test : `bash tests/test_perf.sh` (suites : absent, code menteur)
-- [ ] Deux suites de 2 s avec un budget de 2 finissent en moins de 3,5 s ; `KIT_PERSO_BUDGET_CPU=1` : même sortie hors durée — test : `bash tests/test_perf.sh` (suites : parallèle, séquentiel)
-- [ ] (non-régression) Toute la suite du kit passe, `test_hooks.sh` sort en 1 si une sous-suite échoue — test : `bash tests/test_hooks.sh`
-- [ ] Sur `ls`, `garde-deps.py`, `garde-secret.py --hook pre`, `verifie-runtime.py --hook pre`, `verifie-manifestes.py --hook post` n'importent pas `urllib.request` (`python3 -X importtime`) — test : `bash tests/test_perf.sh` (import : voie rapide)
-- [ ] Spec à vague L2-L3 aux fichiers disjoints : `vague L2 L3`, `base <HEAD>`, `codeurs` et `env` attendus (`KIT_PERSO_NPROC=8`, `KIT_PERSO_RAM_GIO=6` : `codeurs 2`, `CARGO_BUILD_JOBS=3`) ; lots cochés ignorés ; arrêt à `> Coupure PR` ; lot non marqué : `sequentiel L<n>` ; tout coché : `rien` — test : `bash tests/test_perf.sh` (plan : vague, cochés, coupure, séquentiel, rien)
-- [ ] `KIT_PERSO_RAM_GIO=2` : `codeurs 1` ; `KIT_PERSO_CODEURS=1` : `codeurs 1` ; `.kit-perso-lots` avec `codeurs 1` et `env PYTEST_ADDOPTS=-n{jobs}` : appliqués ; `Cargo.toml` à la racine : `CARGO_TARGET_DIR=<racine>/target` — test : `bash tests/test_perf.sh` (plan : RAM, surcharge, config, cargo)
-- [ ] (négatif) Fichiers partagés (même chemin ou dossier parent), chemin avec `*`, dernier lot parallèle, ligne inconnue dans `.kit-perso-lots` : code 2 avec la raison — test : `bash tests/test_perf.sh` (plan : refus)
-- [ ] Deux branches parties de la même base, chacune cochant son lot dans la spec et modifiant ses propres fichiers, s'intègrent par `cherry-pick` sans conflit (non-régression : le cas ne vérifie que git) — test : `bash tests/test_perf.sh` (plan : intégration)
-- [ ] `agents/codeur.md` cite `Base :`, `Env :` et `Lots :` ; `agents/specs.md` cite `(parallèle)` ; `SKILL.md` cite `isolation: "worktree"`, `cherry-pick --abort`, `git worktree remove` ; README a la section `## Budget CPU et lots parallèles` et `KIT_PERSO_BUDGET_CPU` ; version 3.15.0 — test : `bash tests/test_perf.sh` (doc : agents, skill, README) et `bash tests/test_agents.sh` (doc : version)
-- [ ] Le plugin reste valide — test : `claude plugin validate --strict .`
-- [ ] Sur un dépôt jetable à 3 lots (deux parallèles, un final), `/kit-perso:lots-paralleles` lance 2 codeurs en worktrees, intègre les deux lots, nettoie worktrees et branches (`git worktree list`, `git branch`), et un lot en échec forcé reste avec son worktree cité au rapport — test : manuel (session `claude --plugin-dir <dépôt>`)
+- [x] `KIT_PERSO_NPROC=8` : `--taches 7` donne `7 1`, `--taches 2 --min-jobs 2` donne `2 3` ; `KIT_PERSO_NPROC=1` : `1 1` ; `KIT_PERSO_NPROC=64` : budget 8 — test : `bash tests/test_perf.sh` (budget : défaut, mono-cœur, plafond)
+- [x] `KIT_PERSO_BUDGET_CPU=3` avec 8 cœurs : `--taches 7` donne `3 1` ; `=20` : ramené à 8 avec avis — test : `bash tests/test_perf.sh` (budget : surcharge, surcharge ramenée)
+- [x] (négatif) `KIT_PERSO_BUDGET_CPU=abc` ou `0` : `budget invalide` sur stderr, défaut appliqué ; `--taches x` : code 2 — test : `bash tests/test_perf.sh` (budget : invalide)
+- [x] Suites factices (une verte, une avec `ECHEC`, une qui sort en 3 sans rien écrire) : seules les lignes d'échec, préfixées, dans l'ordre des arguments, puis `Bilan : 3 suites, 2 en échec` ; code 1 ; tout vert : seule la ligne `Bilan`, code 0 — test : `bash tests/test_perf.sh` (suites : échecs, tout vert)
+- [x] (négatif) Script absent ou suite à code 0 avec une ligne `ECHEC` : comptés en échec, code 1 — test : `bash tests/test_perf.sh` (suites : absent, code menteur)
+- [x] Deux suites de 2 s avec un budget de 2 finissent en moins de 3,5 s ; `KIT_PERSO_BUDGET_CPU=1` : même sortie hors durée — test : `bash tests/test_perf.sh` (suites : parallèle, séquentiel)
+- [x] (non-régression) Toute la suite du kit passe, `test_hooks.sh` sort en 1 si une sous-suite échoue — test : `bash tests/test_hooks.sh`
+- [x] Sur `ls`, `garde-deps.py`, `garde-secret.py --hook pre`, `verifie-runtime.py --hook pre`, `verifie-manifestes.py --hook post` n'importent pas `urllib.request` (`python3 -X importtime`) — test : `bash tests/test_perf.sh` (import : voie rapide)
+- [x] Spec à vague L2-L3 aux fichiers disjoints : `vague L2 L3`, `base <HEAD>`, `codeurs` et `env` attendus (`KIT_PERSO_NPROC=8`, `KIT_PERSO_RAM_GIO=6` : `codeurs 2`, `CARGO_BUILD_JOBS=3`) ; lots cochés ignorés ; arrêt à `> Coupure PR` ; lot non marqué : `sequentiel L<n>` ; tout coché : `rien` — test : `bash tests/test_perf.sh` (plan : vague, cochés, coupure, séquentiel, rien)
+- [x] `KIT_PERSO_RAM_GIO=2` : `codeurs 1` ; `KIT_PERSO_CODEURS=1` : `codeurs 1` ; `.kit-perso-lots` avec `codeurs 1` et `env PYTEST_ADDOPTS=-n{jobs}` : appliqués ; `Cargo.toml` à la racine : `CARGO_TARGET_DIR=<racine>/target/lot-{lot}` (remplacé par target-par-lot (#79)) — test : `bash tests/test_perf.sh` (plan : RAM, surcharge, config, cargo)
+- [x] (négatif) Fichiers partagés (même chemin ou dossier parent), chemin avec `*`, dernier lot parallèle, ligne inconnue dans `.kit-perso-lots` : code 2 avec la raison — test : `bash tests/test_perf.sh` (plan : refus)
+- [x] Deux branches parties de la même base, chacune cochant son lot dans la spec et modifiant ses propres fichiers, s'intègrent par `cherry-pick` sans conflit (non-régression : le cas ne vérifie que git) — test : `bash tests/test_perf.sh` (plan : intégration)
+- [x] `agents/codeur.md` cite `Base :`, `Env :` et `Lots :` ; `agents/specs.md` cite `(parallèle)` ; `SKILL.md` cite `isolation: "worktree"`, `cherry-pick --abort`, `git worktree remove` ; README a la section `## Budget CPU et lots parallèles` et `KIT_PERSO_BUDGET_CPU` ; version 3.15.0 — test : `bash tests/test_perf.sh` (doc : agents, skill, README) et `bash tests/test_agents.sh` (doc : version)
+- [x] Le plugin reste valide — test : `claude plugin validate --strict .`
+- [ ] (abandonné le 2026-12-28, remplacé par #81) Sur un dépôt jetable à 3 lots (deux parallèles, un final), `/kit-perso:lots-paralleles` lance 2 codeurs en worktrees, intègre les deux lots, nettoie worktrees et branches (`git worktree list`, `git branch`), et un lot en échec forcé reste avec son worktree cité au rapport — test : manuel (session `claude --plugin-dir <dépôt>`)
 
 ## Tests
 
@@ -103,7 +103,7 @@ claude plugin validate --strict .
 
 ## Décisions (validées par l'utilisateur le 2026-12-23)
 
-1. `CARGO_TARGET_DIR` partagé par défaut (économie de disque) ; un `.kit-perso-lots` peut le surcharger.
+1. `CARGO_TARGET_DIR` propre à chaque lot par défaut (remplacé par target-par-lot (#79)) ; un `.kit-perso-lots` peut le surcharger.
 2. Plafonds gardés : budget 8, codeurs 4, 2 Gio de RAM par codeur.
 3. Points chauds non retenus (`verifie-manifestes --hook post`, processus unique par événement) : spec séparée, hors de ce chantier.
 4. Le runner auto-hébergé de #47 tourne sur un autre serveur : aucun ajustement du budget.
@@ -128,6 +128,6 @@ claude plugin validate --strict .
 
 > Coupure PR
 
-- [ ] L6 — Validation manuelle en vraie session (étape 6)
+- [ ] L6 — Validation manuelle en vraie session (étape 6) — abandonné le 2026-12-28, remplacé par #81
   Fichiers : la spec (critère manuel coché, `Statut : livrée`, `git mv` vers `docs/specs/archives/`)
   Fait quand : l'utilisateur confirme le critère manuel — `bash tests/test_hooks.sh`
