@@ -62,7 +62,6 @@ Règles :
 - [x] `.kit-perso-lots` avec `env CARGO_TARGET_DIR=<dossier>/c-{lot}` : la valeur est conservée avec `{lot}`, et le plafond disque s'applique — test : `bash tests/test_perf.sh` (plan : surcharge cargo par lot)
 - [x] `SKILL.md` cite `{lot}` et `target/lot-L<n>`, et le README cite `lot-{lot}` — test : `bash tests/test_perf.sh` (doc : skill, doc : README)
 - [x] (non-régression) Toutes les suites du kit passent — test : `bash tests/test_hooks.sh`
-- [ ] Sur un projet Rust, une vague de 2 lots crée `target/lot-L<a>` et `target/lot-L<b>`, et chaque dossier disparaît au retour de son codeur réussi — test : manuel (`ls <racine>/target` pendant et après `/kit-perso:lots-paralleles`)
 
 ## Tests
 
@@ -75,6 +74,7 @@ claude plugin validate --strict .
 ## Questions ouvertes
 
 Tranchées le 2026-12-27 :
+- Validation manuelle sur une vague réelle Rust (critère retiré le 2026-12-28) : faisable seulement avec la 3.19.0 installée, suivie dans #81.
 - 4 Gio par lot non réglable dans `.kit-perso-lots` : `codeurs <n>` suffit pour abaisser `K`.
 - `docs/specs/perf-serveur.md` : après la mise à jour de ses lignes 40, 41, 89 et 106, passer à `Statut : livrée` et la déplacer dans `docs/specs/archives/` (lot L2).
 - Le dossier d'un lot en échec est lui aussi supprimé, à l'étape 6 (place disque).
